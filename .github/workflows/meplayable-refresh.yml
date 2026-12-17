@@ -1,0 +1,23 @@
+name: meplayable-refresh-trigger
+# Starts the twice-daily refresh stage in skyredregon/meplayable (that private repo's own cron never fires).
+on:
+  schedule:
+    - cron: "23 7,19 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Dispatch refresh
+        env:
+          GH_TOKEN: ${{ secrets.MENEWS_PAT }}
+        run: gh workflow run pipeline.yml -R skyredregon/meplayable -f refresh_only=true
+      - name: Keep schedule alive
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow enable meplayable-refresh.yml -R ${{ github.repository }} || true
