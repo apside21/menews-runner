@@ -23,6 +23,7 @@ jobs:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      GITHUB_TOKEN: ${{ github.token }}
       MENEWS_DIR: ${{ github.workspace }}/menews
       STATUS_OUT: ${{ github.workspace }}/runner-repo/status/meplayable.json
     steps:
