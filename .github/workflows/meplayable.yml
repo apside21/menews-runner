@@ -4,7 +4,7 @@ name: meplayable-discovery
 # Runs here because public repos get free Actions minutes. The heavy refresh stage stays in skyredregon/meplayable (2x/day).
 on:
   schedule:
-    - cron: "41 * * * *"
+    - cron: "11,41 * * * *"   # twice an hour: GitHub delays or drops scheduled runs under load
   workflow_dispatch:
 
 permissions:
@@ -73,15 +73,7 @@ jobs:
           if [ -s pipeline/state/changed_urls.txt ]; then sleep 150; python pipeline/notify.py; else echo "no new URLs"; fi
       - name: Publish run report
         if: always()
-        run: |
-          cd runner-repo
-          [ -f status/meplayable.json ] || exit 0
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add status/meplayable.json
-          git diff --cached --quiet && exit 0
-          git commit -m "MePlayable run report" -q
-          for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break; sleep 5; done
+        run: bash runner-repo/scripts/push_report.sh status/meplayable.json "MePlayable run report"
       - name: Keep schedule alive
         if: always()
         env:
