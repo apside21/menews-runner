@@ -54,7 +54,7 @@ jobs:
           pip install -r pipeline/requirements.txt
           python -m playwright install --with-deps chromium
       - name: Discover and publish (no refresh)
-        run: python pipeline/run.py --refresh-max 0 --total-budget 900
+        run: python pipeline/run.py --refresh-max 0 --total-budget 1300
       - name: Tests (a failing test blocks the commit)
         run: python -m pytest tests -q
       - name: Commit and push
