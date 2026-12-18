@@ -1,0 +1,66 @@
+name: meplayable-run-now
+# «Запустить сейчас» in the MePlayable admin writes site_settings.pipeline_run_now; this checks every 5 minutes and starts the run.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: meplayable-poke
+  cancel-in-progress: false
+jobs:
+  poke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 1}
+      - name: Check for a run request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAT: ${{ secrets.MENEWS_PAT }}
+        run: |
+          K=sb_publishable_fiPVcGiVNL27svwbHVjpFQ_NkduBp5F
+          REQ=$(curl -s "https://uhcjcukwuxkulqocvzwn.supabase.co/rest/v1/site_settings?select=value&key=eq.pipeline_run_now" -H "apikey: $K" -H "Authorization: Bearer $K")
+          python3 - "$REQ" <<'PY'
+          import json, os, subprocess, sys, datetime as dt
+          rows = json.loads(sys.argv[1] or "[]")
+          req = rows[0]["value"] if rows and isinstance(rows[0].get("value"), dict) else {}
+          os.makedirs("status", exist_ok=True)
+          try:
+              done = json.load(open("status/poke.json"))
+          except Exception:
+              done = {}
+          started = []
+          for kind in ("discovery", "refresh"):
+              at = (req.get(kind) or {}).get("at") if isinstance(req.get(kind), dict) else None
+              if not at or at <= done.get(kind, ""):
+                  continue
+              if kind == "discovery":
+                  r = subprocess.run(["gh", "workflow", "run", "meplayable.yml", "-R", os.environ["GITHUB_REPOSITORY"]], capture_output=True, text=True)
+              else:
+                  r = subprocess.run(["gh", "workflow", "run", "pipeline.yml", "-R", "skyredregon/meplayable", "-f", "refresh_only=true"], capture_output=True, text=True,
+                                     env={**os.environ, "GH_TOKEN": os.environ["PAT"]})
+              print(kind, "requested", at, "->", r.returncode, (r.stdout + r.stderr).strip()[:200])
+              if r.returncode == 0:
+                  done[kind] = at
+                  done[kind + "_started"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+                  started.append(kind)
+          if started:
+              json.dump(done, open("status/poke.json", "w"))
+          print("nothing requested" if not started else "started: " + ", ".join(started))
+          PY
+      - name: Save handled request
+        run: |
+          git add status/poke.json 2>/dev/null || exit 0
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "Run-now request handled"
+          for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break; sleep 3; done
+      - name: Keep schedule alive
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow enable meplayable-poke.yml -R ${{ github.repository }} || true
