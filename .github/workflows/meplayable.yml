@@ -25,7 +25,7 @@ jobs:
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       GITHUB_TOKEN: ${{ github.token }}
       MENEWS_DIR: ${{ github.workspace }}/menews
-      CURATOR_READY: ${{ secrets.CURATOR_URL != '' && secrets.CURATOR_TOKEN != '' }}   # Claude can be called directly
+      CURATOR_READY: "true"   # Claude is woken by a letter, see the step "Call Claude"
       STATUS_OUT: ${{ github.workspace }}/runner-repo/status/meplayable.json
     steps:
       - uses: actions/checkout@v4
@@ -84,14 +84,17 @@ jobs:
             sleep 10
           done
           [ -n "$ok" ]
-      - name: Call Claude when the team needs him (his own scheduled task, address and token are secrets)
+      - name: Call Claude when the team needs him (a letter in the private repository; opening it wakes him)
+        if: always()
         continue-on-error: true
         env:
-          CURATOR_URL: ${{ secrets.CURATOR_URL }}
-          CURATOR_TOKEN: ${{ secrets.CURATOR_TOKEN }}
+          GH_TOKEN: ${{ secrets.MENEWS_PAT }}
         run: |
           [ -s /tmp/curator_call.json ] || { echo "no call needed"; exit 0; }
-          curl -sS --fail-with-body -o /tmp/answer.json -w "HTTP %{http_code}\n" -X POST "$CURATOR_URL" -H "Authorization: Bearer $CURATOR_TOKEN" -H "anthropic-version: 2026-10-21" -H "anthropic-beta: experimental-cc-routine-2026-04-01" -H "Content-Type: application/json" --data @/tmp/curator_call.json || { python3 -c "import json;print(json.load(open('/tmp/answer.json')).get('error'))"; exit 1; }
+          R=skyredregon/meplayable
+          for n in $(gh issue list -R $R --state open --search "in:title Письмо команды" --json number -q '.[].number'); do gh issue close -R $R "$n" >/dev/null || true; done
+          python3 -c "import json;print(json.load(open('/tmp/curator_call.json'))['text'])" > /tmp/letter.md
+          gh issue create -R $R --title "Письмо команды для Claude, $(date -u +%d.%m\ %H:%M)" --body-file /tmp/letter.md > /dev/null && echo "called"
       - name: Build the Unity game when it changed (at most 20 builds a day)
         env:
           GH_TOKEN: ${{ github.token }}
