@@ -26,7 +26,8 @@ jobs:
         run: |
           if [ "$HAVE" != "true" ]; then echo "::notice::Unity secrets are not set yet, nothing is built"; echo "go=no" >> "$GITHUB_OUTPUT"; exit 0; fi
           H=$(git rev-parse HEAD:unity/needle/Assets)
-          [ "$(cat public/games-src/needle/version.txt 2>/dev/null)" = "$H" ] && echo "go=no" >> "$GITHUB_OUTPUT" || echo "go=yes" >> "$GITHUB_OUTPUT"
+          git fetch -q --depth 1 origin needle-build && OLD=$(git show FETCH_HEAD:version.txt) || OLD=""
+          [ "$OLD" = "$H" ] && echo "go=no" >> "$GITHUB_OUTPUT" || echo "go=yes" >> "$GITHUB_OUTPUT"
           echo "hash=$H" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         if: steps.new.outputs.go == 'yes'
@@ -46,16 +47,21 @@ jobs:
           buildMethod: Build.WebGL
           versioning: None
           allowDirtyBuild: true
-      - name: Publish
+      - name: Play the build and take pictures
         if: steps.new.outputs.go == 'yes'
         run: |
           sudo chown -R "$USER" unity/needle/Build
-          rm -rf public/games-src/needle && mkdir -p public/games-src/needle
-          cp -r unity/needle/Build/web/* public/games-src/needle/
-          echo "${{ steps.new.outputs.hash }}" > public/games-src/needle/version.txt
-          find public/games-src/needle -size +24M | grep . && { echo "a file is over 25 MB, Cloudflare Pages refuses it"; exit 1; }
+          pip install -q playwright && python3 -m playwright install --with-deps chromium > /dev/null
+          timeout 900 python3 tools/unity/shoot.py unity/needle/Build/web /tmp/out/look
+      - name: Save to the branch needle-build (one commit, no history; the site takes a build from there after a check)
+        if: steps.new.outputs.go == 'yes'
+        run: |
+          cp -r unity/needle/Build/web /tmp/out/web
+          echo "${{ steps.new.outputs.hash }}" > /tmp/out/version.txt
+          if find /tmp/out/web -size +24M | grep .; then echo "a file is over 25 MB, Cloudflare Pages refuses it"; exit 1; fi
+          export GIT_INDEX_FILE=/tmp/build.index GIT_DIR="$PWD/.git" GIT_WORK_TREE=/tmp/out
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/games-src/needle
-          git commit -m "Unity build: Little Lost Things"
-          for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && break; sleep 10; done
+          (cd /tmp/out && git add -A -f .)
+          C=$(git commit-tree "$(git write-tree)" -m "Unity build: Little Lost Things [CF-Pages-Skip]")
+          git push -f origin "$C:refs/heads/needle-build"
