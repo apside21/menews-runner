@@ -1,0 +1,11 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - env: { T: "${{ secrets.MENEWS_PAT }}" }
+        run: |
+          for x in issues pulls releases; do   # empty orders: 422 = allowed, 403 = not allowed; nothing is made
+            curl -s -o /tmp/a -w "$x %{http_code}\n" -X POST -H "Authorization: Bearer $T" https://api.github.com/repos/skyredregon/meplayable/$x -d '{}'
+          done
