@@ -6,7 +6,7 @@ on:
     - cron: "17 1,13 * * *"
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: unity-build
 jobs:
@@ -65,3 +65,5 @@ jobs:
           (cd /tmp/out && git add -A -f .)
           C=$(git commit-tree "$(git write-tree)" -m "Unity build: Little Lost Things [CF-Pages-Skip]")
           git push -f origin "$C:refs/heads/needle-build"
+          # the same build in this public repo: the admin page /admin/needle/ plays it from here
+          git -c http.https://github.com/.extraheader= push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$C:refs/heads/needle-build"
