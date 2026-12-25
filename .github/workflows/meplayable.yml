@@ -25,6 +25,7 @@ jobs:
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       GITHUB_TOKEN: ${{ github.token }}
       MENEWS_DIR: ${{ github.workspace }}/menews
+      CURATOR_READY: ${{ secrets.CURATOR_URL != '' && secrets.CURATOR_TOKEN != '' }}   # Claude can be called directly
       STATUS_OUT: ${{ github.workspace }}/runner-repo/status/meplayable.json
     steps:
       - uses: actions/checkout@v4
@@ -67,7 +68,30 @@ jobs:
           # nothing for visitors changed -> no Cloudflare Pages build (free plan: 500 builds/month)
           if git diff --cached --quiet -- public; then MSG="$MSG [CF-Pages-Skip]"; fi
           git commit -m "$MSG"
-          for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && break; sleep 10; done
+          ok=""
+          for i in 1 2 3; do
+            if ! git pull --rebase origin main; then   # somebody (the curator) changed the same file: his code stays, the state of this run stays
+              git rebase --abort || true
+              if ! git merge --no-edit origin/main; then
+                git diff --name-only --diff-filter=U | while read -r f; do
+                  case "$f" in pipeline/state/*|public/*|queue/*) git checkout --ours -- "$f" || true ;; *) echo "kept from main: $f"; git checkout --theirs -- "$f" || true ;; esac
+                  git add -A -- "$f"
+                done
+                git commit --no-edit
+              fi
+            fi
+            if git push origin HEAD:main; then ok=1; break; fi
+            sleep 10
+          done
+          [ -n "$ok" ]
+      - name: Call Claude when the team needs him (his own scheduled task, address and token are secrets)
+        continue-on-error: true
+        env:
+          CURATOR_URL: ${{ secrets.CURATOR_URL }}
+          CURATOR_TOKEN: ${{ secrets.CURATOR_TOKEN }}
+        run: |
+          [ -s /tmp/curator_call.json ] || { echo "no call needed"; exit 0; }
+          curl -sS --fail-with-body -o /tmp/answer.json -w "HTTP %{http_code}\n" -X POST "$CURATOR_URL" -H "Authorization: Bearer $CURATOR_TOKEN" -H "anthropic-version: 2026-10-21" -H "anthropic-beta: experimental-cc-routine-2026-04-01" -H "Content-Type: application/json" --data @/tmp/curator_call.json || { python3 -c "import json;print(json.load(open('/tmp/answer.json')).get('error'))"; exit 1; }
       - name: Build the Unity game when it changed (at most 20 builds a day)
         env:
           GH_TOKEN: ${{ github.token }}
