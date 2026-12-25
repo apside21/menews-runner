@@ -51,13 +51,14 @@ jobs:
         if: steps.new.outputs.go == 'yes'
         run: |
           sudo chown -R "$USER" unity/needle/Build
-          pip install -q playwright && python3 -m playwright install --with-deps chromium > /dev/null
+          pip install -q playwright pillow && python3 -m playwright install --with-deps chromium > /dev/null
           timeout 900 python3 tools/unity/shoot.py unity/needle/Build/web /tmp/out/look
       - name: Save to the branch needle-build (one commit, no history; the site takes a build from there after a check)
         if: steps.new.outputs.go == 'yes'
         run: |
           cp -r unity/needle/Build/web /tmp/out/web
           echo "${{ steps.new.outputs.hash }}" > /tmp/out/version.txt
+          git rev-parse HEAD > /tmp/out/commit.txt
           if find /tmp/out/web -size +24M | grep .; then echo "a file is over 25 MB, Cloudflare Pages refuses it"; exit 1; fi
           export GIT_INDEX_FILE=/tmp/build.index GIT_DIR="$PWD/.git" GIT_WORK_TREE=/tmp/out
           git config user.name "github-actions[bot]"
