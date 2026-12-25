@@ -37,6 +37,8 @@ jobs:
           key: needle-${{ steps.new.outputs.hash }}
           restore-keys: needle-
       - uses: game-ci/unity-builder@v4
+        id: one
+        continue-on-error: true
         if: steps.new.outputs.go == 'yes'
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
@@ -48,6 +50,35 @@ jobs:
           buildMethod: Build.WebGL
           versioning: None
           allowDirtyBuild: true
+      - name: Once more (the tools of Unity sometimes crash by themselves)
+        uses: game-ci/unity-builder@v4
+        id: two
+        continue-on-error: true
+        if: steps.new.outputs.go == 'yes' && steps.one.outcome == 'failure'
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: unity/needle
+          targetPlatform: WebGL
+          buildMethod: Build.WebGL
+          versioning: None
+          allowDirtyBuild: true
+      - name: Both failed, tell the team why
+        if: steps.two.outcome == 'failure'
+        run: |
+          if [ -s unity/needle/Build/errors.txt ]; then
+            mkdir -p /tmp/out/look
+            python3 -c "import json;json.dump({'loaded':False,'errors':[x.strip()[:400] for x in open('unity/needle/Build/errors.txt') if x.strip()][:8] or ['the build failed'],'pictures':[],'facts':{}},open('/tmp/out/look/report.json','w'))"
+            echo "${{ steps.new.outputs.hash }}" > /tmp/out/version.txt; git rev-parse HEAD > /tmp/out/commit.txt
+            export GIT_INDEX_FILE=/tmp/fail.index GIT_DIR="$PWD/.git" GIT_WORK_TREE=/tmp/out
+            git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            (cd /tmp/out && git add -A -f .)
+            C=$(git commit-tree "$(git write-tree)" -m "Unity build failed [CF-Pages-Skip]")
+            git push -f origin "$C:refs/heads/needle-build"
+          fi
+          exit 1
       - name: Play the build and take pictures
         if: steps.new.outputs.go == 'yes'
         run: |
