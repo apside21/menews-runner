@@ -68,6 +68,16 @@ jobs:
           if git diff --cached --quiet -- public; then MSG="$MSG [CF-Pages-Skip]"; fi
           git commit -m "$MSG"
           for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && break; sleep 10; done
+      - name: Build the Unity game when it changed (at most 20 builds a day)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          H=$(git rev-parse HEAD:unity/needle/Assets)
+          git fetch -q --depth 1 origin needle-build && OLD=$(git show FETCH_HEAD:version.txt) || OLD=""
+          [ "$H" = "$OLD" ] && { echo "the build is up to date"; exit 0; }
+          N=$(gh run list -R ${{ github.repository }} -w unity.yml --created ">=$(date -u +%F)" --limit 60 --json databaseId -q length)
+          [ "$N" -ge 20 ] && { echo "enough builds today"; exit 0; }
+          gh workflow run unity.yml -R ${{ github.repository }}
       - name: IndexNow (Bing, Yandex, ...) for new URLs
         run: |
           if [ -s pipeline/state/changed_urls.txt ]; then sleep 150; python pipeline/notify.py; else echo "no new URLs"; fi

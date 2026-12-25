@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: unity-build
 jobs:
@@ -68,3 +69,8 @@ jobs:
           git push -f origin "$C:refs/heads/needle-build"
           # the same build in this public repo: the admin page /admin/needle/ plays it from here
           git -c http.https://github.com/.extraheader= push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$C:refs/heads/needle-build"
+      - name: The team looks at the new build and goes on
+        if: steps.new.outputs.go == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run meplayable.yml -R ${{ github.repository }}
