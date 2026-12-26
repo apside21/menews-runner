@@ -1,0 +1,375 @@
+{
+ "loaded": true,
+ "errors": [],
+ "pictures": [
+  "pc-1-start.jpg",
+  "pc-2-hands-full.jpg",
+  "pc-3-at-the-board.jpg",
+  "pc-4-everything-bought.jpg",
+  "pc-5-with-the-last-tool.jpg",
+  "pc-6-the-yard.jpg"
+ ],
+ "facts": {
+  "pc": {
+   "seconds of play to fill the first hands": 1.6,
+   "metres from the box when the leaves are brought": 0.24,
+   "after the first trip": {
+    "t": 6.3,
+    "acorns": 0,
+    "brought": 2,
+    "next": 45
+   },
+   "bought with key 1": "hands grab apron tape scoop boots basket boards press lamp shovel kettle barrow tallbox lantern copper hammock",
+   "leaves in one trip at the end": 220,
+   "frames per second here (software rendering)": 8
+  }
+ },
+ "things": {},
+ "studio": {
+  "bag-apron": {
+   "n": 1,
+   "id": "bag-apron",
+   "name": "Apron",
+   "error": "",
+   "parts": 3,
+   "apart": 1,
+   "size": [
+    0.42,
+    0.092,
+    0.32
+   ],
+   "print": "f0ec7523",
+   "picture": "thing-bag-apron.jpg"
+  },
+  "tool-scoop": {
+   "n": 2,
+   "id": "tool-scoop",
+   "name": "Leaf rake",
+   "error": "",
+   "parts": 28,
+   "apart": 1,
+   "size": [
+    0.293,
+    0.074,
+    0.965
+   ],
+   "print": "69acc745",
+   "picture": "thing-tool-scoop.jpg"
+  },
+  "bag-basket": {
+   "n": 3,
+   "id": "bag-basket",
+   "name": "Wicker basket",
+   "error": "",
+   "parts": 3,
+   "apart": 1,
+   "size": [
+    0.346,
+    0.352,
+    0.346
+   ],
+   "print": "ea9c50a1",
+   "picture": "thing-bag-basket.jpg"
+  },
+  "tool-shovel": {
+   "n": 4,
+   "id": "tool-shovel",
+   "name": "Garden shovel",
+   "error": "",
+   "parts": 6,
+   "apart": 1,
+   "size": [
+    0.205,
+    0.073,
+    1.024
+   ],
+   "print": "2bc3c363",
+   "picture": "thing-tool-shovel.jpg"
+  },
+  "bag-barrow": {
+   "n": 5,
+   "id": "bag-barrow",
+   "name": "Barrow with a bell",
+   "error": "",
+   "parts": 12,
+   "apart": 1,
+   "size": [
+    0.39,
+    0.302,
+    0.657
+   ],
+   "print": "62fef348",
+   "picture": "thing-bag-barrow.jpg"
+  },
+  "tool-copper": {
+   "n": 6,
+   "id": "tool-copper",
+   "name": "Copper shovel",
+   "error": "",
+   "parts": 6,
+   "apart": 1,
+   "size": [
+    0.264,
+    0.074,
+    1.083
+   ],
+   "print": "44cce89f",
+   "picture": "thing-tool-copper.jpg"
+  },
+  "prop-box": {
+   "n": 7,
+   "id": "prop-box",
+   "name": "box",
+   "error": "",
+   "parts": 67,
+   "apart": 1,
+   "size": [
+    1.175,
+    1.416,
+    1.375
+   ],
+   "print": "c3894524",
+   "picture": "thing-prop-box.jpg"
+  },
+  "prop-board": {
+   "n": 8,
+   "id": "prop-board",
+   "name": "board",
+   "error": "",
+   "parts": 8,
+   "apart": 1,
+   "size": [
+    1.34,
+    1.584,
+    0.517
+   ],
+   "print": "0275245f",
+   "picture": "thing-prop-board.jpg"
+  },
+  "prop-press": {
+   "n": 9,
+   "id": "prop-press",
+   "name": "press",
+   "error": "",
+   "parts": 19,
+   "apart": 2,
+   "size": [
+    1.271,
+    1.278,
+    0.678
+   ],
+   "print": "b6410f7b",
+   "picture": "thing-prop-press.jpg"
+  },
+  "prop-lantern": {
+   "n": 10,
+   "id": "prop-lantern",
+   "name": "lantern",
+   "error": "",
+   "parts": 18,
+   "apart": 1,
+   "size": [
+    1.701,
+    1.283,
+    0.8
+   ],
+   "print": "09396c11",
+   "picture": "thing-prop-lantern.jpg"
+  },
+  "prop-tape": {
+   "n": 11,
+   "id": "prop-tape",
+   "name": "tape",
+   "error": "",
+   "parts": 18,
+   "apart": 4,
+   "size": [
+    0.696,
+    1.117,
+    0.441
+   ],
+   "print": "8b6911e7",
+   "picture": "thing-prop-tape.jpg"
+  },
+  "prop-lamp": {
+   "n": 12,
+   "id": "prop-lamp",
+   "name": "lamp",
+   "error": "",
+   "parts": 14,
+   "apart": 1,
+   "size": [
+    0.315,
+    2.396,
+    0.411
+   ],
+   "print": "4ee26e11",
+   "picture": "thing-prop-lamp.jpg"
+  },
+  "prop-kettle": {
+   "n": 13,
+   "id": "prop-kettle",
+   "name": "kettle",
+   "error": "",
+   "parts": 15,
+   "apart": 2,
+   "size": [
+    0.68,
+    0.7,
+    0.68
+   ],
+   "print": "62f657af",
+   "picture": "thing-prop-kettle.jpg"
+  },
+  "prop-hammock": {
+   "n": 14,
+   "id": "prop-hammock",
+   "name": "hammock",
+   "error": "",
+   "parts": 20,
+   "apart": 1,
+   "size": [
+    2.46,
+    1.05,
+    0.64
+   ],
+   "print": "0ea2b5f8",
+   "picture": "thing-prop-hammock.jpg"
+  },
+  "base-leaves": {
+   "n": 15,
+   "id": "base-leaves",
+   "name": "Autumn leaves",
+   "error": "",
+   "parts": 12,
+   "apart": 3,
+   "size": [
+    0.694,
+    0.074,
+    1.03
+   ],
+   "print": "c82c035d",
+   "picture": "thing-base-leaves.jpg"
+  },
+  "base-hand": {
+   "n": 16,
+   "id": "base-hand",
+   "name": "Open hand",
+   "error": "",
+   "parts": 3,
+   "apart": 1,
+   "size": [
+    0.157,
+    0.275,
+    0.603
+   ],
+   "print": "063399ec",
+   "picture": "thing-base-hand.jpg"
+  },
+  "base-fist": {
+   "n": 17,
+   "id": "base-fist",
+   "name": "Closed hand",
+   "error": "",
+   "parts": 3,
+   "apart": 1,
+   "size": [
+    0.147,
+    0.287,
+    0.497
+   ],
+   "print": "d596d3c3",
+   "picture": "thing-base-fist.jpg"
+  },
+  "base-tree": {
+   "n": 18,
+   "id": "base-tree",
+   "name": "Autumn tree",
+   "error": "",
+   "parts": 3,
+   "apart": 1,
+   "size": [
+    3.532,
+    3.892,
+    3.921
+   ],
+   "print": "2254d194",
+   "picture": "thing-base-tree.jpg"
+  },
+  "base-bush": {
+   "n": 19,
+   "id": "base-bush",
+   "name": "Bush",
+   "error": "",
+   "parts": 8,
+   "apart": 1,
+   "size": [
+    1.75,
+    0.896,
+    1.628
+   ],
+   "print": "792d305d",
+   "picture": "thing-base-bush.jpg"
+  },
+  "base-stones": {
+   "n": 20,
+   "id": "base-stones",
+   "name": "Stones",
+   "error": "",
+   "parts": 3,
+   "apart": 3,
+   "size": [
+    1.863,
+    0.421,
+    0.54
+   ],
+   "print": "201cbb17",
+   "picture": "thing-base-stones.jpg"
+  },
+  "base-tufts": {
+   "n": 21,
+   "id": "base-tufts",
+   "name": "Grass",
+   "error": "",
+   "parts": 3,
+   "apart": 3,
+   "size": [
+    0.847,
+    0.261,
+    0.311
+   ],
+   "print": "5913826a",
+   "picture": "thing-base-tufts.jpg"
+  },
+  "buyer-man": {
+   "n": 22,
+   "id": "buyer-man",
+   "name": "Man who buys leaves",
+   "error": "",
+   "parts": 21,
+   "apart": 1,
+   "size": [
+    0.619,
+    1.42,
+    0.594
+   ],
+   "print": "55fc6e60",
+   "picture": "thing-buyer-man.jpg"
+  },
+  "buyer-cart": {
+   "n": 23,
+   "id": "buyer-cart",
+   "name": "Hand cart",
+   "error": "",
+   "parts": 62,
+   "apart": 1,
+   "size": [
+    1.014,
+    0.898,
+    1.27
+   ],
+   "print": "cc507ef9",
+   "picture": "thing-buyer-cart.jpg"
+  }
+ }
+}
