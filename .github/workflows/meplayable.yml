@@ -95,15 +95,15 @@ jobs:
           for n in $(gh issue list -R $R --state open --search "in:title Письмо команды" --json number -q '.[].number'); do gh issue close -R $R "$n" >/dev/null || true; done
           python3 -c "import json;print(json.load(open('/tmp/curator_call.json'))['text'])" > /tmp/letter.md
           gh issue create -R $R --title "Письмо команды для Claude, $(date -u +%d.%m\ %H:%M)" --body-file /tmp/letter.md > /dev/null && echo "called"
-      - name: Build the Unity game when it changed (at most 20 builds a day)
+      - name: Build the Unity game when it changed (at most 80 builds a day)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           H=$(git rev-parse HEAD:unity/needle/Assets)
           git fetch -q --depth 1 origin needle-build && OLD=$(git show FETCH_HEAD:version.txt) || OLD=""
           [ "$H" = "$OLD" ] && { echo "the build is up to date"; exit 0; }
-          N=$(gh run list -R ${{ github.repository }} -w unity.yml --created ">=$(date -u +%F)" --limit 60 --json databaseId -q length)
-          [ "$N" -ge 20 ] && { echo "enough builds today"; exit 0; }
+          N=$(gh run list -R ${{ github.repository }} -w unity.yml --created ">=$(date -u +%F)" --limit 100 --json databaseId -q length)
+          [ "$N" -ge 80 ] && { echo "enough builds today"; exit 0; }
           gh workflow run unity.yml -R ${{ github.repository }}
       - name: IndexNow (Bing, Yandex, ...) for new URLs
         run: |
