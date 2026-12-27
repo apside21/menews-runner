@@ -58,6 +58,13 @@ def main():
     sure = [x for x, _, s in wrong if s]
     if not sure:
         return
+    # owner, 27.12.2026: the visits of Claude Code spend his weekly limit, so nobody is called while `claude_pause` stands in pipeline/lanes.json of the private repository (the lead works in Claude Duet)
+    try:
+        if json.loads(gh("api", f"repos/{HOME}/contents/pipeline/lanes.json", "-H", "Accept: application/vnd.github.raw", pat=True) or "{}").get("claude_pause"):
+            print("Claude is not called, his visits are paused")
+            return
+    except ValueError:
+        pass
     last = json.loads(gh("issue", "list", "-R", HOME, "--state", "all", "--search", "in:title Письмо команды", "--limit", "5", "--json", "createdAt", pat=True) or "[]")
     if any(age(x["createdAt"]) < 180 for x in last):
         print("Claude was called less than three hours ago")
