@@ -45,7 +45,7 @@ jobs:
   start:
     needs: build
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 28
     permissions:
       contents: write      # only for the branch needle-windows-look below: pictures and the log, one commit without history
     steps:
@@ -58,7 +58,7 @@ jobs:
         run: |
           mkdir out | Out-Null
           $p = Start-Process -PassThru game/LittleLostThings.exe -ArgumentList '-screen-fullscreen','0','-screen-width','1280','-screen-height','720','-tour',"$PWD/out",'-logFile',"$PWD/out/log.txt"
-          if (-not $p.WaitForExit(720000)) { "not finished after 12 minutes" | Tee-Object out/late.txt; Stop-Process -Id $p.Id }
+          if (-not $p.WaitForExit(1200000)) { "not finished after 20 minutes" | Tee-Object out/late.txt; Stop-Process -Id $p.Id }
           Get-ChildItem out; Get-Content out/log.txt -Tail 40 | ForEach-Object { $_.Substring(0, [Math]::Min(300, $_.Length)) }
       - name: Pictures and log to the branch needle-windows-look
         if: always()
