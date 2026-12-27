@@ -1,5 +1,5 @@
 # Lives in .github/workflows/needle-windows.yml of the public repo menews-runner; this is the source copy.
-# The Windows build of Little Lost Things: by hand and once a week. A queue of its own, so it never waits for or stops the news or the browser build. It writes to no branch.
+# The Windows build of Little Lost Things: by hand and once a week. A queue of its own, so it never waits for or stops the news or the browser build. It writes only to its own branch needle-windows-look (pictures of the tour).
 name: needle-windows
 on:
   schedule:
@@ -45,28 +45,25 @@ jobs:
   start:
     needs: build
     runs-on: windows-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
+    permissions:
+      contents: write      # only for the branch needle-windows-look below: pictures and the log, one commit without history
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: little-lost-things-windows
           path: game
-      - name: Start it, wait, take a picture of the screen
+      - name: Start it; it walks its tour, takes a picture at every stop and closes by itself
         shell: pwsh
         run: |
-          $p = Start-Process -PassThru game/LittleLostThings.exe -ArgumentList '-screen-fullscreen','0','-screen-width','1280','-screen-height','720','-force-d3d11','-logFile','log.txt'
-          Start-Sleep 150
-          "still running: $(-not $p.HasExited)"
-          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $b = New-Object System.Drawing.Bitmap $s.Width, $s.Height
-          [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save("$PWD/screen.png")
-          if (-not $p.HasExited) { Stop-Process -Id $p.Id }
-          Get-Content log.txt -Tail 120
-      - uses: actions/upload-artifact@v4
+          mkdir out | Out-Null
+          $p = Start-Process -PassThru game/LittleLostThings.exe -ArgumentList '-screen-fullscreen','0','-screen-width','1280','-screen-height','720','-tour',"$PWD/out",'-logFile',"$PWD/out/log.txt"
+          if (-not $p.WaitForExit(720000)) { "not finished after 12 minutes" | Tee-Object out/late.txt; Stop-Process -Id $p.Id }
+          Get-ChildItem out; Get-Content out/log.txt -Tail 40 | ForEach-Object { $_.Substring(0, [Math]::Min(300, $_.Length)) }
+      - name: Pictures and log to the branch needle-windows-look
         if: always()
-        with:
-          name: started
-          path: |
-            screen.png
-            log.txt
-          retention-days: 7
+        shell: bash
+        run: |
+          cd out && python -m pip install -q pillow && python -c "import glob;from PIL import Image;[Image.open(f).convert('RGB').save(f[:-3]+'jpg',quality=90) for f in glob.glob('*.png')]" && rm -f *.png
+          git init -q . && git add -A && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Little Lost Things on Windows: tour"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:refs/heads/needle-windows-look
