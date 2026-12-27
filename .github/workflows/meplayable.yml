@@ -18,7 +18,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 55
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_MEPLAYABLE || secrets.GEMINI_API_KEY }}   # own Google project (meplayable-runner) so MeNews keeps its quota
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -55,7 +55,7 @@ jobs:
           pip install -r pipeline/requirements.txt
           python -m playwright install --with-deps chromium
       - name: Discover and publish (no refresh)
-        run: python pipeline/run.py --refresh-max 0 --total-budget 1300
+        run: python pipeline/run.py --refresh-max 0 --total-budget 2500
       - name: Tests (a failing test blocks the commit)
         run: python -m pytest tests -q
       - name: Commit and push
