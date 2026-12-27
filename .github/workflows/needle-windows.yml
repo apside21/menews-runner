@@ -1,0 +1,72 @@
+# Lives in .github/workflows/needle-windows.yml of the public repo menews-runner; this is the source copy.
+# The Windows build of Little Lost Things: by hand and once a week. A queue of its own, so it never waits for or stops the news or the browser build. It writes to no branch.
+name: needle-windows
+on:
+  schedule:
+    - cron: "40 3 * * 6"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: needle-windows
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: skyredregon/meplayable
+          token: ${{ secrets.MENEWS_PAT }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: unity/needle/Library
+          key: needle-win-${{ github.run_id }}
+          restore-keys: needle-win-
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: unity/needle
+          targetPlatform: StandaloneWindows64
+          buildMethod: Build.Windows
+          versioning: None
+          allowDirtyBuild: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: little-lost-things-windows
+          path: unity/needle/Build/windows
+          retention-days: 7
+          if-no-files-found: error
+  start:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: little-lost-things-windows
+          path: game
+      - name: Start it, wait, take a picture of the screen
+        shell: pwsh
+        run: |
+          $p = Start-Process -PassThru game/LittleLostThings.exe -ArgumentList '-screen-fullscreen','0','-screen-width','1280','-screen-height','720','-force-d3d11','-logFile','log.txt'
+          Start-Sleep 150
+          "still running: $(-not $p.HasExited)"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $b = New-Object System.Drawing.Bitmap $s.Width, $s.Height
+          [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save("$PWD/screen.png")
+          if (-not $p.HasExited) { Stop-Process -Id $p.Id }
+          Get-Content log.txt -Tail 120
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: started
+          path: |
+            screen.png
+            log.txt
+          retention-days: 7
