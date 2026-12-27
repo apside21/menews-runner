@@ -65,6 +65,11 @@ def main():
             return
     except ValueError:
         pass
+    # the owner has paused the visits of Claude Code (they spend his weekly limit): start again yes, wake him no
+    lanes = gh("api", f"repos/{HOME}/contents/pipeline/lanes.json", "-H", "Accept: application/vnd.github.raw", pat=True)
+    if not lanes or json.loads(lanes).get("claude_pause"):
+        print("Claude is not called, his visits are paused:", "; ".join(sure))
+        return
     last = json.loads(gh("issue", "list", "-R", HOME, "--state", "all", "--search", "in:title Письмо команды", "--limit", "5", "--json", "createdAt", pat=True) or "[]")
     if any(age(x["createdAt"]) < 180 for x in last):
         print("Claude was called less than three hours ago")
