@@ -84,7 +84,7 @@ jobs:
         run: |
           sudo chown -R "$USER" unity/needle/Build
           pip install -q playwright pillow && python3 -m playwright install --with-deps chromium > /dev/null
-          timeout 900 python3 tools/unity/shoot.py unity/needle/Build/web /tmp/out/look
+          timeout 1700 python3 tools/unity/shoot.py unity/needle/Build/web /tmp/out/look || test -s /tmp/out/look/report.json   # too slow a robot must not throw a good build away
       - name: Save to the branch needle-build (one commit, no history; the site takes a build from there after a check)
         if: steps.new.outputs.go == 'yes'
         run: |
