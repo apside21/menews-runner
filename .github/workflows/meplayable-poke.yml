@@ -64,3 +64,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow enable meplayable-poke.yml -R ${{ github.repository }} || true
+      - name: The watchman of the game team (scripts/watch.py)
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAT: ${{ secrets.MENEWS_PAT }}
+        run: python3 scripts/watch.py
