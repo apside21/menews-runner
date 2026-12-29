@@ -1,0 +1,520 @@
+{
+ "loaded": true,
+ "errors": [
+  "[fast] watchdog timeout, exit -9",
+  "[fast] diagnostic not accepted: incomplete",
+  "[legacy] pc: Page.screenshot: Timeout 180000ms exceeded.\nCall log:\n  - taking page screenshot\n  - waiting for fonts to load...\n  - fonts loaded\n"
+ ],
+ "pictures": [],
+ "facts": {
+  "pc": {},
+  "fast12": {
+   "result": "incomplete",
+   "normal": "untested",
+   "mode": "F10 positioning, F9 gift, robot 1"
+  }
+ },
+ "things": {},
+ "studio": {},
+ "films": [],
+ "boot": {
+  "events": [
+   {
+    "ms": 15,
+    "kind": "navigate",
+    "text": "navigate"
+   },
+   {
+    "ms": 59,
+    "kind": "document",
+    "text": "document"
+   },
+   {
+    "ms": 77,
+    "kind": "loader_ready",
+    "text": "loader_ready"
+   },
+   {
+    "ms": 197,
+    "kind": "progress_25",
+    "text": "progress_25"
+   },
+   {
+    "ms": 443,
+    "kind": "progress_50",
+    "text": "progress_50"
+   },
+   {
+    "ms": 487,
+    "kind": "progress_75",
+    "text": "progress_75"
+   },
+   {
+    "ms": 734,
+    "kind": "log",
+    "text": "WebGL",
+    "lineNumber": 0,
+    "columnNumber": 1293,
+    "file": "web.loader.js"
+   },
+   {
+    "ms": 771,
+    "kind": "log",
+    "text": "WebGL",
+    "lineNumber": 8,
+    "columnNumber": 34824,
+    "file": "web.framework.js"
+   },
+   {
+    "ms": 773,
+    "kind": "log",
+    "text": "other",
+    "lineNumber": 8,
+    "columnNumber": 34824,
+    "file": "web.framework.js"
+   },
+   {
+    "ms": 774,
+    "kind": "log",
+    "text": "WebGL",
+    "lineNumber": 8,
+    "columnNumber": 34824,
+    "file": "web.framework.js"
+   },
+   {
+    "ms": 774,
+    "kind": "log",
+    "text": "other",
+    "lineNumber": 8,
+    "columnNumber": 34824,
+    "file": "web.framework.js"
+   },
+   {
+    "ms": 776,
+    "kind": "log",
+    "text": "WebGL",
+    "lineNumber": 8,
+    "columnNumber": 34824,
+    "file": "web.framework.js"
+   },
+   {
+    "ms": 777,
+    "kind": "log",
+    "text": "WebGL",
+    "lineNumber": 8,
+    "columnNumber": 34824,
+    "file": "web.framework.js"
+   },
+   {
+    "ms": 789,
+    "kind": "log",
+    "text": "other",
+    "lineNumber": 8,
+    "columnNumber": 34824,
+    "file": "web.framework.js"
+   },
+   {
+    "ms": 935,
+    "kind": "log",
+    "text": "other",
+    "lineNumber": 8,
+    "columnNumber": 34824,
+    "file": "web.framework.js"
+   },
+   {
+    "ms": 957,
+    "kind": "log",
+    "text": "other",
+    "lineNumber": 8,
+    "columnNumber": 34824,
+    "file": "web.framework.js"
+   },
+   {
+    "ms": 2522,
+    "kind": "progress_100",
+    "text": "progress_100"
+   },
+   {
+    "ms": 2525,
+    "kind": "instance_ready",
+    "text": "instance_ready"
+   },
+   {
+    "ms": 2617,
+    "kind": "warning",
+    "text": "other",
+    "lineNumber": 8,
+    "columnNumber": 0,
+    "file": "web.framework.js"
+   },
+   {
+    "ms": 2832,
+    "kind": "log",
+    "text": "other",
+    "lineNumber": 8,
+    "columnNumber": 124608,
+    "file": "web.framework.js"
+   },
+   {
+    "ms": 2903,
+    "kind": "log",
+    "text": "other",
+    "lineNumber": 0,
+    "columnNumber": 6231,
+    "file": "web.loader.js"
+   },
+   {
+    "ms": 7710,
+    "kind": "warning",
+    "text": "WebGL",
+    "lineNumber": 0,
+    "columnNumber": 0,
+    "file": "play.html"
+   },
+   {
+    "ms": 7711,
+    "kind": "warning",
+    "text": "WebGL",
+    "lineNumber": 0,
+    "columnNumber": 0,
+    "file": "play.html"
+   },
+   {
+    "ms": 10336,
+    "kind": "warning",
+    "text": "WebGL",
+    "lineNumber": 0,
+    "columnNumber": 0,
+    "file": "play.html"
+   },
+   {
+    "ms": 10341,
+    "kind": "warning",
+    "text": "WebGL",
+    "lineNumber": 0,
+    "columnNumber": 0,
+    "file": "play.html"
+   },
+   {
+    "ms": 13481,
+    "kind": "log",
+    "text": "other",
+    "lineNumber": 8,
+    "columnNumber": 34824,
+    "file": "web.framework.js"
+   },
+   {
+    "ms": 23079,
+    "kind": "log",
+    "text": "other",
+    "lineNumber": 8,
+    "columnNumber": 34824,
+    "file": "web.framework.js"
+   },
+   {
+    "ms": 32324,
+    "kind": "log",
+    "text": "other",
+    "lineNumber": 8,
+    "columnNumber": 34824,
+    "file": "web.framework.js"
+   },
+   {
+    "ms": 44331,
+    "kind": "log",
+    "text": "other",
+    "lineNumber": 8,
+    "columnNumber": 34824,
+    "file": "web.framework.js"
+   },
+   {
+    "ms": 51775,
+    "kind": "log",
+    "text": "other",
+    "lineNumber": 8,
+    "columnNumber": 34824,
+    "file": "web.framework.js"
+   },
+   {
+    "ms": 57709,
+    "kind": "log",
+    "text": "other",
+    "lineNumber": 8,
+    "columnNumber": 34824,
+    "file": "web.framework.js"
+   },
+   {
+    "ms": 79294,
+    "kind": "log",
+    "text": "other",
+    "lineNumber": 8,
+    "columnNumber": 34824,
+    "file": "web.framework.js"
+   }
+  ],
+  "bytes": 3169,
+  "dropped": 27,
+  "clipped": 0,
+  "first_probe_ms": 82498,
+  "phase": "instance_ready",
+  "signals": {}
+ },
+ "legacy": "complete",
+ "diagnostic": {
+  "loaded": false,
+  "errors": [
+   "watchdog timeout, exit -9"
+  ],
+  "pictures": [],
+  "facts": {},
+  "things": {},
+  "studio": {},
+  "films": [],
+  "boot": {
+   "events": [
+    {
+     "ms": 12,
+     "kind": "navigate",
+     "text": "navigate"
+    },
+    {
+     "ms": 27,
+     "kind": "document",
+     "text": "document"
+    },
+    {
+     "ms": 35,
+     "kind": "loader_ready",
+     "text": "loader_ready"
+    },
+    {
+     "ms": 140,
+     "kind": "progress_25",
+     "text": "progress_25"
+    },
+    {
+     "ms": 147,
+     "kind": "progress_50",
+     "text": "progress_50"
+    },
+    {
+     "ms": 153,
+     "kind": "progress_75",
+     "text": "progress_75"
+    },
+    {
+     "ms": 269,
+     "kind": "log",
+     "text": "allocator",
+     "lineNumber": 8,
+     "columnNumber": 34824,
+     "file": "web.framework.js"
+    },
+    {
+     "ms": 269,
+     "kind": "log",
+     "text": "allocator",
+     "lineNumber": 8,
+     "columnNumber": 34824,
+     "file": "web.framework.js"
+    },
+    {
+     "ms": 303,
+     "kind": "log",
+     "text": "other",
+     "lineNumber": 8,
+     "columnNumber": 34824,
+     "file": "web.framework.js"
+    },
+    {
+     "ms": 308,
+     "kind": "log",
+     "text": "Initialize engine",
+     "lineNumber": 8,
+     "columnNumber": 34824,
+     "file": "web.framework.js"
+    },
+    {
+     "ms": 310,
+     "kind": "log",
+     "text": "WebGL",
+     "lineNumber": 0,
+     "columnNumber": 1293,
+     "file": "web.loader.js"
+    },
+    {
+     "ms": 329,
+     "kind": "log",
+     "text": "WebGL",
+     "lineNumber": 8,
+     "columnNumber": 34824,
+     "file": "web.framework.js"
+    },
+    {
+     "ms": 329,
+     "kind": "log",
+     "text": "other",
+     "lineNumber": 8,
+     "columnNumber": 34824,
+     "file": "web.framework.js"
+    },
+    {
+     "ms": 330,
+     "kind": "log",
+     "text": "WebGL",
+     "lineNumber": 8,
+     "columnNumber": 34824,
+     "file": "web.framework.js"
+    },
+    {
+     "ms": 330,
+     "kind": "log",
+     "text": "other",
+     "lineNumber": 8,
+     "columnNumber": 34824,
+     "file": "web.framework.js"
+    },
+    {
+     "ms": 330,
+     "kind": "log",
+     "text": "WebGL",
+     "lineNumber": 8,
+     "columnNumber": 34824,
+     "file": "web.framework.js"
+    },
+    {
+     "ms": 331,
+     "kind": "log",
+     "text": "WebGL",
+     "lineNumber": 8,
+     "columnNumber": 34824,
+     "file": "web.framework.js"
+    },
+    {
+     "ms": 340,
+     "kind": "log",
+     "text": "other",
+     "lineNumber": 8,
+     "columnNumber": 34824,
+     "file": "web.framework.js"
+    },
+    {
+     "ms": 406,
+     "kind": "log",
+     "text": "other",
+     "lineNumber": 8,
+     "columnNumber": 34824,
+     "file": "web.framework.js"
+    },
+    {
+     "ms": 414,
+     "kind": "log",
+     "text": "other",
+     "lineNumber": 8,
+     "columnNumber": 34824,
+     "file": "web.framework.js"
+    },
+    {
+     "ms": 1161,
+     "kind": "progress_100",
+     "text": "progress_100"
+    },
+    {
+     "ms": 1165,
+     "kind": "instance_ready",
+     "text": "instance_ready"
+    },
+    {
+     "ms": 1165,
+     "kind": "warning",
+     "text": "other",
+     "lineNumber": 8,
+     "columnNumber": 0,
+     "file": "web.framework.js"
+    },
+    {
+     "ms": 1314,
+     "kind": "log",
+     "text": "other",
+     "lineNumber": 0,
+     "columnNumber": 6231,
+     "file": "web.loader.js"
+    },
+    {
+     "ms": 1563,
+     "kind": "log",
+     "text": "other",
+     "lineNumber": 8,
+     "columnNumber": 124608,
+     "file": "web.framework.js"
+    },
+    {
+     "ms": 8104,
+     "kind": "log",
+     "text": "other",
+     "lineNumber": 8,
+     "columnNumber": 34824,
+     "file": "web.framework.js"
+    },
+    {
+     "ms": 12617,
+     "kind": "log",
+     "text": "other",
+     "lineNumber": 8,
+     "columnNumber": 34824,
+     "file": "web.framework.js"
+    },
+    {
+     "ms": 15639,
+     "kind": "log",
+     "text": "other",
+     "lineNumber": 8,
+     "columnNumber": 34824,
+     "file": "web.framework.js"
+    },
+    {
+     "ms": 20069,
+     "kind": "log",
+     "text": "other",
+     "lineNumber": 8,
+     "columnNumber": 34824,
+     "file": "web.framework.js"
+    },
+    {
+     "ms": 23110,
+     "kind": "log",
+     "text": "other",
+     "lineNumber": 8,
+     "columnNumber": 34824,
+     "file": "web.framework.js"
+    },
+    {
+     "ms": 26172,
+     "kind": "log",
+     "text": "other",
+     "lineNumber": 8,
+     "columnNumber": 34824,
+     "file": "web.framework.js"
+    },
+    {
+     "ms": 38428,
+     "kind": "log",
+     "text": "other",
+     "lineNumber": 8,
+     "columnNumber": 34824,
+     "file": "web.framework.js"
+    }
+   ],
+   "bytes": 3210,
+   "dropped": 23,
+   "clipped": 0,
+   "first_probe_ms": 39678,
+   "phase": "instance_ready",
+   "signals": {}
+  },
+  "worker": {
+   "exit": -9,
+   "watchdog": true
+  }
+ }
+}
