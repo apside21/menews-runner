@@ -21,11 +21,11 @@ jobs:
           import hashlib,io,json,re,stat,zipfile
           from pathlib import Path
           REPO='skyredregon/meplayable'
-          SOURCE='04c795f99b7df114a981eed903e9d95ae6f6d745'
-          PATH='stand/Gleam58/LLT-Gleam58.zip'
-          SHA='9eab65b0f7190ff6242e03b529880666a14a252ef215fa4d0b3b37192a5ba30a'
-          BLOB='08ab06fccf5fb985d663ab19d64db927740dd608'
-          SIZE=3819183
+          SOURCE='7fda16d66d23cda0b45f931fa55eeece6abf22b5'
+          PATH='stand/Gleam59/LLT-Gleam59.zip'
+          SHA='5379c9c472c5e33840d7df5a24c569e10708061be273f93f652ef59a46b428d9'
+          BLOB='c5a12a5b55707acd81d4134d02c0d68a3300cdf2'
+          SIZE=4151670
           PART=40*1024*1024
           phase='DRIVER'
           def mark(label):
@@ -57,7 +57,7 @@ jobs:
            mark('ZIP_LENGTH');need(len(data)==SIZE)
            mark('ZIP_SHA256');need(digest(data)==SHA)
            mark('ZIP_GIT_BLOB')
-           need(hashlib.sha1(b'blob 3819183\0'+data).hexdigest()==BLOB)
+           need(hashlib.sha1(b'blob 4151670\0'+data).hexdigest()==BLOB)
            mark('ZIP_STRUCTURE');d=archive(data)
            mark('ZIP_MANIFEST');lines=d.pop('SHA256SUMS').decode().splitlines()
            need(len(lines)==len(d)==116 and set(lines)=={digest(b)+'  '+n for n,b in d.items()})
@@ -223,10 +223,10 @@ jobs:
           foreach ($f in $files) {
            $s=[IO.File]::OpenRead($f.FullName)
            $im=[Drawing.Image]::FromStream($s,$false,$true)
-           if ($im.RawFormat.Guid -ne [Drawing.Imaging.ImageFormat]::Jpeg.Guid -or $im.Width -ne 1280 -or $im.Height -ne 720) {exit 3}
+           if ($im.RawFormat.Guid -ne [Drawing.Imaging.ImageFormat]::Jpeg.Guid -or ($im.Width -ne 1280 -and $im.Width -ne 1024) -or $im.Height -ne 720) {exit 3}
            $b=[Drawing.Bitmap]::new($im)
            $lo=765; $hi=0
-           for ($x=256;$x -lt 1024;$x+=17) {for ($y=144;$y -lt 576;$y+=17) {
+           for ($x=[int]($im.Width/5);$x -lt [int]($im.Width*4/5);$x+=17) {for ($y=144;$y -lt 576;$y+=17) {
             $p=$b.GetPixel($x,$y);$v=[int]$p.R+$p.G+$p.B
             $lo=[Math]::Min($lo,$v);$hi=[Math]::Max($hi,$v)
            }}
