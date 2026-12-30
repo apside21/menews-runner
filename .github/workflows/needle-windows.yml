@@ -27,6 +27,10 @@ jobs:
           BLOB='7e05324182cb598c419ef99e352ee851a06529cf'
           SIZE=3818689
           PART=40*1024*1024
+          phase='DRIVER'
+          def mark(label):
+           global phase
+           phase=label
           def need(b):
            if not b:raise ValueError('gate closed')
           def digest(b):return hashlib.sha256(b).hexdigest()
@@ -50,9 +54,12 @@ jobs:
              need(len(out[n])==x.file_size)
            return out
           def source(data):
-           need(len(data)==SIZE and digest(data)==SHA)
+           mark('ZIP_LENGTH');need(len(data)==SIZE)
+           mark('ZIP_SHA256');need(digest(data)==SHA)
+           mark('ZIP_GIT_BLOB')
            need(hashlib.sha1(b'blob 3818689\0'+data).hexdigest()==BLOB)
-           d=archive(data);lines=d.pop('SHA256SUMS').decode().splitlines()
+           mark('ZIP_STRUCTURE');d=archive(data)
+           mark('ZIP_MANIFEST');lines=d.pop('SHA256SUMS').decode().splitlines()
            need(len(lines)==len(d)==116 and set(lines)=={digest(b)+'  '+n for n,b in d.items()})
            return d
           import os,sys,subprocess,tempfile,contextlib
@@ -73,15 +80,30 @@ jobs:
           def api(path,*args):
            return call('gh','api','--hostname','github.com','repos/'+REPO+path,*args)
           def private():
-           m=json.loads(api(''));need(m['private'] is True and m['full_name']==REPO and m['permissions']['push'] is True)
+           previous=phase
+           mark('GH_METADATA_REQUEST');raw=api('')
+           mark('GH_METADATA_JSON');m=json.loads(raw);need(isinstance(m,dict))
+           mark('GH_VISIBILITY');need(m['private'] is True)
+           mark('GH_REPOSITORY');need(m['full_name']==REPO)
+           mark('GH_PUSH_METADATA');allowed=m['permissions']['push']
+           mark('GH_PUSH_DENIED');need(allowed is True)
+           mark(previous)
           def fetch():
+           previous=phase
            private()
-           return source(api('/contents/'+PATH+'?ref='+SOURCE,'-H','Accept: application/vnd.github.raw+json'))
+           mark('GH_RAW_REQUEST');raw=api('/contents/'+PATH+'?ref='+SOURCE,'-H','Accept: application/vnd.github.raw+json')
+           data=source(raw)
+           mark(previous)
+           return data
           def stage():
            d=fetch()
-           need(not Path('project').exists() and not Path('.git').exists())
+           mark('WORKSPACE_PROJECT');need(not Path('project').exists())
+           mark('WORKSPACE_GIT');need(not Path('.git').exists())
+           mark('GIT_INIT')
            call('git','init','-q')
+           mark('GIT_COMMIT')
            call('git','-c','user.name=Stand','-c','user.email=stand@invalid.local','commit','--allow-empty','-qm','stand')
+           mark('EXTRACTION')
            for n,b in d.items():
             if n.startswith(('Assets/','Packages/','ProjectSettings/')):
              f=Path('project')/n;f.parent.mkdir(parents=True,exist_ok=True);f.open('xb').write(b)
@@ -249,11 +271,18 @@ jobs:
            need(status=={'amber':'pass','mint':'pass'})
           def main(task):
            try:
+            mark('DEBUG')
             need(E.get('RUNNER_DEBUG')!='1')
-            ident()
+            mark('IDENTITY');ident()
+            mark('TASK')
+            mark(dict(stage='STAGE',send='SEND',take='TAKE',play='PLAY',finish='FINISH')[task])
+            if task!='play':
+             previous=phase
+             mark('GH_AUTH_ABSENT');need(bool(E.get('GH_TOKEN')))
+             mark(previous)
             dict(stage=stage,send=send,take=take,play=play,finish=finish)[task]()
            except BaseException:
-            print('Validation failed');sys.exit(1)
+            print('Validation failed ['+phase+']');sys.exit(1)
            print('Step complete')
           main(E['TASK'])
       - uses: game-ci/unity-builder@4423ee75828dff56037d1d1cfdac6b68e3a6ba00
