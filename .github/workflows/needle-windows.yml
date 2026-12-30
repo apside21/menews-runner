@@ -1,69 +1,301 @@
-# Lives in .github/workflows/needle-windows.yml of the public repo menews-runner; this is the source copy.
-# The Windows build of Little Lost Things: by hand and once a week. A queue of its own, so it never waits for or stops the news or the browser build. It writes only to its own branch needle-windows-look (pictures of the tour).
 name: needle-windows
-on:
-  schedule:
-    - cron: "40 3 * * 6"
+'on':
   workflow_dispatch:
-permissions:
-  contents: read
-concurrency:
-  group: needle-windows
+permissions: {}
 jobs:
   build:
+    if: github.repository == 'apside21/menews-runner' && github.ref == 'refs/heads/codex/gleam56-stand'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 55
+    outputs:
+      tip: ${{ steps.send.outputs.tip }}
+      manifest: ${{ steps.send.outputs.manifest }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          repository: skyredregon/meplayable
-          token: ${{ secrets.MENEWS_PAT }}
-          fetch-depth: 1
-          persist-credentials: false
-      - uses: actions/cache@v4
-        with:
-          path: unity/needle/Library
-          key: needle-win-${{ github.run_id }}
-          restore-keys: needle-win-
-      - uses: game-ci/unity-builder@v4
+      - id: stage
+        shell: python
+        env:
+          TASK: stage
+          GH_TOKEN: ${{ secrets.MENEWS_PAT }}
+        run: &driver |
+          """Standalone validation driver. Private transfer only."""
+          import hashlib,io,json,re,stat,zipfile
+          from pathlib import Path
+          REPO='skyredregon/meplayable'
+          SOURCE='edb0a69e441272a5452706712ba450a2de5bbb61'
+          PATH='stand/Gleam56/LLT-Gleam56.zip'
+          SHA='1126b21df8dba65efdab682ce42b838d96e3a5d749d02dd40c0647c18cf99965'
+          BLOB='7e05324182cb598c419ef99e352ee851a06529cf'
+          SIZE=3818689
+          PART=40*1024*1024
+          def need(b):
+           if not b:raise ValueError('gate closed')
+          def digest(b):return hashlib.sha256(b).hexdigest()
+          def archive(data,limit=8000000,count=117):
+           out={};seen=set();dirs=set()
+           with zipfile.ZipFile(io.BytesIO(data)) as z:
+            items=z.infolist()
+            need(0<len(items)<=count and sum(x.file_size for x in items)<=limit)
+            for x in items:
+             n=x.filename
+             need(x.orig_filename==n and len(n)<220 and not x.flag_bits&1)
+             need(stat.S_IFMT(x.external_attr>>16) in (0,stat.S_IFREG))
+             need(x.compress_type in (0,8) and x.file_size<=max(1,x.compress_size)*2000)
+             for p in n.split('/'):
+              need(re.fullmatch(r'[a-zA-Z0-9_. -]+',p) and not p.endswith((' ','.')))
+              need(not re.fullmatch(r'CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9]',p.split('.')[0].rstrip().upper()))
+             key=n.lower();ancestors={t.as_posix() for t in Path(key).parents}
+             need(key not in seen|dirs and not ancestors&seen)
+             seen.add(key);dirs.update(ancestors)
+             out[n]=z.read(x)
+             need(len(out[n])==x.file_size)
+           return out
+          def source(data):
+           need(len(data)==SIZE and digest(data)==SHA)
+           need(hashlib.sha1(b'blob 3818689\0'+data).hexdigest()==BLOB)
+           d=archive(data);lines=d.pop('SHA256SUMS').decode().splitlines()
+           need(len(lines)==len(d)==116 and set(lines)=={digest(b)+'  '+n for n,b in d.items()})
+           return d
+          import os,sys,subprocess,tempfile,contextlib
+          E=os.environ
+          ROOT=Path(E['RUNNER_TEMP'])/'s59'
+          URL='https://github.com/'+REPO+'.git'
+          PIN='4423ee75828dff56037d1d1cfdac6b68e3a6ba00'
+          def js(o):return json.dumps(o,sort_keys=True,separators=(',',':')).encode()
+          def ident():
+           r,a=E['GITHUB_RUN_ID'],E['GITHUB_RUN_ATTEMPT']
+           need(all(re.fullmatch('[1-9][0-9]{0,19}',v) for v in (r,a)))
+           need(re.fullmatch('[0-9a-f]{40}',E['GITHUB_SHA']))
+           return dict(run=r,attempt=a,workflow=E['GITHUB_SHA'],source=SOURCE,path=PATH,blob=BLOB,sha256=SHA,builder=PIN,target='StandaloneWindows64',method='Build.Windows',editor='6000.0.80f1')
+          def ref():
+           m=ident();return 'refs/heads/codex/gleam56-results-'+m['run']+'-'+m['attempt']
+          def call(*args,wd=None,env=None,data=b''):
+           return subprocess.run(args,input=data,cwd=wd,env=env,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=300,check=True).stdout
+          def api(path,*args):
+           return call('gh','api','--hostname','github.com','repos/'+REPO+path,*args)
+          def private():
+           m=json.loads(api(''));need(m['private'] is True and m['full_name']==REPO and m['permissions']['push'] is True)
+          def fetch():
+           private()
+           return source(api('/contents/'+PATH+'?ref='+SOURCE,'-H','Accept: application/vnd.github.raw+json'))
+          def stage():
+           d=fetch()
+           need(not Path('project').exists() and not Path('.git').exists())
+           call('git','init','-q')
+           call('git','-c','user.name=Stand','-c','user.email=stand@invalid.local','commit','--allow-empty','-qm','stand')
+           for n,b in d.items():
+            if n.startswith(('Assets/','Packages/','ProjectSettings/')):
+             f=Path('project')/n;f.parent.mkdir(parents=True,exist_ok=True);f.open('xb').write(b)
+          @contextlib.contextmanager
+          def store():
+           private()
+           with tempfile.TemporaryDirectory() as t:
+            ask=Path(t)/'ask.sh'
+            ask.write_bytes(b'#!/bin/sh\ncase "$1" in *Username*) echo x-access-token;; *Password*) printf "%s\\n" "$GH_TOKEN";; *) exit 1;; esac\n')
+            ask.chmod(0o700)
+            env=dict(E,GIT_ASKPASS=ask.as_posix(),GIT_TERMINAL_PROMPT='0',LC_ALL='C',GIT_CONFIG_NOSYSTEM='1',GIT_CONFIG_GLOBAL=os.devnull)
+            def git(*args,data=b''):
+             return call('git','-c','credential.helper=','-c','http.followRedirects=false','-c','user.name=Stand','-c','user.email=stand@invalid.local',*args,wd=t,env=env,data=data)
+            git('init','-q')
+            yield git
+          def head(g):
+           b=g('ls-remote','--refs',URL,ref()).decode().strip()
+           if not b:return ''
+           h,r=b.split();need(r==ref() and re.fullmatch('[0-9a-f]{40}',h));return h
+          def pull(g,h):
+           need(h and head(g)==h)
+           g('fetch','--no-tags',URL,ref())
+           need(g('rev-parse','FETCH_HEAD').decode().strip()==h)
+          def push(g,files,parent=''):
+           need(head(g)==parent)
+           if parent:
+            pull(g,parent);g('read-tree',parent)
+           for n,b in files.items():
+            need(re.fullmatch(('results/' if parent else 'transfer/')+r'[a-zA-Z0-9_.-]+',n) and len(b)<=PART)
+            obj=g('hash-object','-w','--stdin',data=b).decode().strip()
+            g('update-index','--add','--cacheinfo','100644',obj,n)
+           tree=g('write-tree').decode().strip()
+           h=g('commit-tree',tree,*(['-p',parent] if parent else []),'-m','private validation [skip ci]').decode().strip()
+           private();need(head(g)==parent)
+           g('push','--no-follow-tags',URL,h+':'+ref())
+           private();need(head(g)==h)
+           return h
+          def packed(root):
+           buf=io.BytesIO()
+           with zipfile.ZipFile(buf,'w',8) as z:
+            for f in sorted(root.rglob('*')):
+             need(not f.is_symlink())
+             if f.is_file() and not any(t.endswith(('_DoNotShip','_BackUpThisFolder_ButDontShipItWithYourGame')) for t in f.relative_to(root).parts):z.write(f,f.relative_to(root).as_posix())
+           data=buf.getvalue();unpack(data)
+           parts=[data[i:i+PART] for i in range(0,len(data),PART)]
+           meta=js(dict(ident(),size=len(data),build=digest(data),parts=list(map(digest,parts))))
+           return {'transfer/manifest.json':meta,**{'transfer/p%02d'%i:p for i,p in enumerate(parts)}}
+          def unpack(data):
+           need(0<len(data)<=512*1024**2)
+           d=archive(data,1024**3,12000)
+           for n in ('LittleLostThings.exe','UnityPlayer.dll','LittleLostThings_Data/globalgamemanagers','LittleLostThings_Data/Managed/Assembly-CSharp.dll','MonoBleedingEdge/EmbedRuntime/mono-2.0-bdwgc.dll'):
+            need(d.get(n))
+           need(all(n.startswith(('LittleLostThings_Data/','MonoBleedingEdge/')) or n in ('LittleLostThings.exe','UnityPlayer.dll','UnityCrashHandler64.exe','WinPixEventRuntime.dll') for n in d))
+           return d
+          def receive(g,h,sha):
+           pull(g,h)
+           def read(n):return g('cat-file','blob',h+':transfer/'+n)
+           raw=read('manifest.json');need(digest(raw)==sha)
+           m=json.loads(raw);need(all(m[k]==v for k,v in ident().items()))
+           need(1<=len(m['parts'])<=13)
+           parts=[]
+           for i,s in enumerate(m['parts']):
+            p=read('p%02d'%i);need(0<len(p)<=PART and digest(p)==s);parts.append(p)
+           data=b''.join(parts);need(len(data)==m['size'] and digest(data)==m['build'])
+           unpack(data);return data
+          def send():
+           files=packed(Path('project/Build/windows'))
+           with store() as g:h=push(g,files)
+           sha=digest(files['transfer/manifest.json'])
+           with store() as g:receive(g,h,sha)
+           with open(E['GITHUB_OUTPUT'],'a') as f:print('tip='+h+'\nmanifest='+sha,file=f)
+          def take():
+           ROOT.mkdir()
+           d=fetch()
+           (ROOT/'check_run.py').write_bytes(d['source/check_run.py'])
+           with store() as g:
+            (ROOT/'player.zip').write_bytes(receive(g,E['TIP'],E['MANIFEST']))
+          PS=r"""
+          $ErrorActionPreference='Stop'
+          Add-Type -AssemblyName System.Drawing
+          $files=@(Get-ChildItem -LiteralPath . -File -Filter '*.jpg')
+          if ($files.Count -ne 12) {exit 2}
+          foreach ($f in $files) {
+           $s=[IO.File]::OpenRead($f.FullName)
+           $im=[Drawing.Image]::FromStream($s,$false,$true)
+           if ($im.RawFormat.Guid -ne [Drawing.Imaging.ImageFormat]::Jpeg.Guid -or $im.Width -ne 1280 -or $im.Height -ne 720) {exit 3}
+           $b=[Drawing.Bitmap]::new($im)
+           $lo=765; $hi=0
+           for ($x=256;$x -lt 1024;$x+=17) {for ($y=144;$y -lt 576;$y+=17) {
+            $p=$b.GetPixel($x,$y);$v=[int]$p.R+$p.G+$p.B
+            $lo=[Math]::Min($lo,$v);$hi=[Math]::Max($hi,$v)
+           }}
+           $b.Dispose();$im.Dispose();$s.Dispose()
+           if (($hi-$lo) -lt 30) {exit 4}
+          }
+          exit 0
+          """
+          def childenv():
+           return {k:v for k,v in E.items() if k.upper() in 'SYSTEMROOT WINDIR TEMP TMP USERPROFILE APPDATA LOCALAPPDATA PROGRAMDATA PROGRAMFILES PROGRAMFILES(X86) HOMEDRIVE HOMEPATH USERNAME COMPUTERNAME SYSTEMDRIVE PROCESSOR_ARCHITECTURE PATH COMSPEC'.split()}
+          def decode(folder):
+           call('powershell.exe','-NoProfile','-NonInteractive','-Command',PS,wd=folder,env=childenv())
+          def collect(folder,r,code,log,out,judge):
+           need(log.is_file() and log.stat().st_size<=16*1024**2)
+           lines=log.read_text(encoding='utf-8-sig',errors='replace').splitlines()
+           end=[s for s in lines if '[G56] END' in s]
+           faults=re.findall(r'exception|shader error|error shader|fatal error|crash!!!|failed to load|missing script|shader .*?not supported','\n'.join(lines),re.I)
+           success=end==['[G56] END '+r+' pass exit=0']
+           safe=[js(dict(exit=code,passMarker=success,errors=len(faults),lines=len(lines),rawHash=digest(log.read_bytes())))]
+           for i,line in enumerate(lines):
+            if re.fullmatch(r'\[G56\] END (amber|mint) [a-z-]+ exit=[0-9]+',line):safe.append(line.encode())
+            for token in ('exception','shader error','fatal error','failed to load','missing script','crash!!!'):
+             if token in line.lower():safe.append(js(dict(line=i+1,category=token)))
+            if len(safe)>=128:break
+           (out/(r+'.log')).write_bytes(b'\n'.join(safe))
+           folders=list((folder/'Gleam56Evidence').iterdir())
+           need(len(folders)==1 and re.fullmatch(r+'-[0-9a-f]{32}',folders[0].name))
+           root=folders[0];need(not root.is_symlink())
+           files={}
+           for f in root.iterdir():
+            need(not f.is_symlink() and f.is_file() and re.fullmatch(r'events\.jsonl|[01]\d-[a-z0-9-]+\.jpg',f.name))
+            need(f.stat().st_size<=(1048576 if f.name=='events.jsonl' else 5000000))
+            files[f.name]=f.read_bytes()
+            (out/(r+'-'+f.name)).write_bytes(files[f.name])
+           rows=[json.loads(s) for s in files.pop('events.jsonl').decode('utf-8-sig').splitlines()]
+           need(code==0 and success and not faults and len(files)==12)
+           need(judge(rows,r,files.__getitem__))
+           decode(root)
+          def play():
+           need(not E.get('GH_TOKEN'))
+           sys.path.insert(0,str(ROOT))
+           from check_run import judge
+           out=ROOT/'receipt';out.mkdir()
+           files=unpack((ROOT/'player.zip').read_bytes())
+           status={}
+           for r in ('amber','mint'):
+            status[r]='setup'
+            try:
+             wd=ROOT/r;wd.mkdir()
+             for n,b in files.items():
+              p=wd/n;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(b)
+             log=ROOT/(r+'.txt')
+             status[r]='launch'
+             try:
+              code=subprocess.run([str(wd/'LittleLostThings.exe'),'--gleam56='+r,'-screen-fullscreen','0','-screen-width','1280','-screen-height','720','-logFile',str(log)],cwd=wd,env=childenv(),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=540).returncode
+             except subprocess.TimeoutExpired:code=124
+             status[r]='timeout' if code==124 else 'evidence'
+             collect(wd,r,code,log,out,judge);status[r]='pass'
+            except subprocess.CalledProcessError:status[r]='jpeg-decode'
+            except Exception:pass
+           (out/'status.json').write_bytes(js(status))
+          def finish():
+           out=ROOT/'receipt'
+           files={}
+           for f in out.iterdir():
+            need(f.is_file() and not f.is_symlink() and f.stat().st_size<=5000000)
+            need(re.fullmatch(r'status\.json|(amber|mint)(\.log|-events\.jsonl|-[01]\d-[a-z0-9-]+\.jpg)',f.name))
+            files['results/'+f.name]=f.read_bytes()
+           status=json.loads(files['results/status.json'])
+           files['results/receipt.json']=js(dict(ident(),parent=E['TIP'],manifest=E['MANIFEST'],hashes={k:digest(v) for k,v in files.items()}))
+           with store() as g:h=push(g,files,E['TIP'])
+           with store() as g:
+            pull(g,h)
+            for n,b in files.items():need(g('cat-file','blob',h+':'+n)==b)
+           print(h)
+           need(status=={'amber':'pass','mint':'pass'})
+          def main(task):
+           try:
+            need(E.get('RUNNER_DEBUG')!='1')
+            ident()
+            dict(stage=stage,send=send,take=take,play=play,finish=finish)[task]()
+           except BaseException:
+            print('Validation failed');sys.exit(1)
+           print('Step complete')
+          main(E['TASK'])
+      - uses: game-ci/unity-builder@4423ee75828dff56037d1d1cfdac6b68e3a6ba00
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
-          projectPath: unity/needle
+          projectPath: project
           targetPlatform: StandaloneWindows64
+          unityVersion: 6000.0.80f1
           buildMethod: Build.Windows
           versioning: None
           allowDirtyBuild: true
-      - uses: actions/upload-artifact@v4
-        with:
-          name: little-lost-things-windows
-          path: unity/needle/Build/windows
-          retention-days: 7
-          if-no-files-found: error
-  start:
+      - id: send
+        shell: python
+        env:
+          TASK: send
+          GH_TOKEN: ${{ secrets.MENEWS_PAT }}
+        run: *driver
+  validate:
     needs: build
     runs-on: windows-latest
-    timeout-minutes: 28
-    permissions:
-      contents: write      # only for the branch needle-windows-look below: pictures and the log, one commit without history
+    timeout-minutes: 40
+    env:
+      TIP: ${{ needs.build.outputs.tip }}
+      MANIFEST: ${{ needs.build.outputs.manifest }}
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: little-lost-things-windows
-          path: game
-      - name: Start it; it walks its tour, takes a picture at every stop and closes by itself
-        shell: pwsh
-        run: |
-          mkdir out | Out-Null
-          $p = Start-Process -PassThru game/LittleLostThings.exe -ArgumentList '-screen-fullscreen','0','-screen-width','1280','-screen-height','720','-tour',"$PWD/out",'-logFile',"$PWD/out/log.txt"
-          if (-not $p.WaitForExit(1200000)) { "not finished after 20 minutes" | Tee-Object out/late.txt; Stop-Process -Id $p.Id }
-          Get-ChildItem out; Get-Content out/log.txt -Tail 40 | ForEach-Object { $_.Substring(0, [Math]::Min(300, $_.Length)) }
-      - name: Pictures and log to the branch needle-windows-look
-        if: always()
-        shell: bash
-        run: |
-          cd out && python -m pip install -q pillow && python -c "import glob;from PIL import Image;[Image.open(f).convert('RGB').save(f[:-3]+'jpg',quality=90) for f in glob.glob('*.png')]" && rm -f *.png
-          git init -q . && git add -A && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Little Lost Things on Windows: tour"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:refs/heads/needle-windows-look
+      - id: take
+        shell: python
+        env:
+          TASK: take
+          GH_TOKEN: ${{ secrets.MENEWS_PAT }}
+        run: *driver
+      - id: play
+        shell: python
+        env:
+          TASK: play
+        run: *driver
+      - id: finish
+        shell: python
+        env:
+          TASK: finish
+          GH_TOKEN: ${{ secrets.MENEWS_PAT }}
+        run: *driver
