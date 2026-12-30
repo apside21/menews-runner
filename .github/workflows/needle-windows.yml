@@ -4,7 +4,7 @@ name: needle-windows
 permissions: {}
 jobs:
   build:
-    if: github.repository == 'apside21/menews-runner' && github.ref == 'refs/heads/codex/garden43-stand'
+    if: github.repository == 'apside21/menews-runner' && github.ref == 'refs/heads/codex/commonwood44-stand'
     runs-on: ubuntu-latest
     timeout-minutes: 55
     outputs:
@@ -23,14 +23,14 @@ jobs:
           E = os.environ
           REPO = 'skyredregon/meplayable'
           URL = 'https://github.com/' + REPO + '.git'
-          SOURCE = '41571b2c7a0a1042bfd4cd3ca0a21c7e04541dc9'
-          FOLDER = 'coordination/llt/duet-garden43/'
-          ZIP = 'RememberGraybox43.zip'
+          SOURCE = 'a08c313811a92cdfd9431a80dd5eb482175a3e39'
+          FOLDER = 'coordination/llt/duet-commonwood44/'
+          ZIP = 'RememberGraybox44.zip'
           FILES = {  # name: bytes, sha256, git blob
-              ZIP: (291634, '4ce8f42d2c7ede6edf2135d0ffd08d71cb4fa5362a7cf8fefd2e54ef8a312438', 'e040fff38cc4609942908e3c4ac2e107ae6032e8'),
-              'SHA256SUMS': (2657, '5f12e2ee96986c23e1c6e59bdf6dc3d8c40c3ac85bc441eebd18abb9ee8d0947', '3293570eb4cdbdd789d8f8f076a8b84e3b5408a7'),
-              'package.json': (3627, 'b1f0e9f33b4052d82c44d76c94eefcff5cad9aaf7ec5357083ebd6f93a4f0cfd', 'ea90670962a2a66b66723d606e1008a550c67ec9'),
-              'judge.py': (20859, '951edcb24ffd9950f160bb3436c46b47e8cfb085939489bb16be3690c08944e3', '945b25d12aba0bd7d810d28075cce174a257652e'),
+              ZIP: (988460, '87b92601632ef1d3c30810de78f1f54a2fbe05c3f90fdcda89bbb4a7d415782b', '9f0524784412fe9d0c24b91e0328c637c17db464'),
+              'SHA256SUMS': (3552, '9ad0c9c1cdd7571e1fe0e123bf6f47ada69fa25fb9856f11f33f8b8d8afe011e', '4718d1b54bfbc5b9ba14cc82559a525412bf16f1'),
+              'package.json': (4721, '68da94315f9b7fa429ea487e25a2d9850eab929f34c730a5b230feeb860d758b', '1199c00d1646ad279713105d9bccd5d276615829'),
+              'judge.py': (20863, '89639b0e99f3c9ad4b7b93518934a5eb8b2ed21aaa4cb1aef6b6b1aa2a70caf4', 'bb300901bdc3e8d837b6d71cc1595304fc985e50'),
           }
           PIN = '4423ee75828dff56037d1d1cfdac6b68e3a6ba00'
           UNITY = '6000.0.80f1'
@@ -84,10 +84,10 @@ jobs:
                   mark('SOURCE_LENGTH'); need(len(got[n]) == size)
                   mark('SOURCE_SHA256'); need(digest(got[n]) == sha)
                   mark('SOURCE_GIT_BLOB'); need(blob(got[n]) == b)
-              mark('SOURCE_STRUCTURE'); d = archive(got[ZIP], 8000000, 29)
+              mark('SOURCE_STRUCTURE'); d = archive(got[ZIP], 8000000, 38)
               need(all(n.startswith(('Assets/', 'Packages/', 'ProjectSettings/')) for n in d))
               mark('SOURCE_SUMS'); lines = got['SHA256SUMS'].decode().splitlines()
-              need(len(lines) == len(d) == 29 and set(lines) == {digest(b) + '  ' + n for n, b in d.items()})
+              need(len(lines) == len(d) == 38 and set(lines) == {digest(b) + '  ' + n for n, b in d.items()})
               mark('SOURCE_PACKAGE'); p = json.loads(got['package.json'])
               need((p['package'], p['bytes'], p['sha256'], p['gitBlob'], p['unity']) == (ZIP, *FILES[ZIP], UNITY))
               need(p['files'] == {n: dict(bytes=len(b), gitBlob=blob(b)) for n, b in d.items()})
@@ -101,7 +101,7 @@ jobs:
                           builder=PIN, target='StandaloneWindows64', method='GrayboxBuild.Windows', editor=UNITY, exe=(BUILT / EXE).relative_to('project').as_posix())
 
           def ref():
-              m = ident(); return 'refs/heads/codex/garden43-results-' + m['run'] + '-' + m['attempt']
+              m = ident(); return 'refs/heads/codex/commonwood44-results-' + m['run'] + '-' + m['attempt']
 
           def call(*args, wd=None, env=None, data=b''):
               return subprocess.run(args, input=data, cwd=wd, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=300, check=True).stdout
@@ -145,7 +145,7 @@ jobs:
                   mark('GH_COMMIT_PATH')
                   hit = [f for f in commit['files'] if f['filename'] == FOLDER + n]
                   need(len(hit) == 1 and hit[0]['status'] in ('added', 'modified') and hit[0]['sha'] == b)
-                  o = git_json('BLOB', '/git/blobs/' + b, 1048576)
+                  o = git_json('BLOB', '/git/blobs/' + b, 4194304)
                   mark('GH_BLOB_PIN'); need(o['sha'] == b and o['size'] == size)
                   mark('GH_BLOB_BASE64'); need(o['encoding'] == 'base64' and isinstance(o['content'], str))
                   got[n] = base64.b64decode(o['content'].replace('\n', '').replace('\r', ''), validate=True)
