@@ -88,10 +88,44 @@ jobs:
            mark('GH_PUSH_METADATA');allowed=m['permissions']['push']
            mark('GH_PUSH_DENIED');need(allowed is True)
            mark(previous)
+          def git_json(kind,path,limit):
+           import http.client
+           label='GH_'+kind+'_'
+           mark(label+'TRANSPORT')
+           conn=http.client.HTTPSConnection('api.github.com',timeout=90)
+           try:
+            conn.request('GET','/repos/'+REPO+path,headers={
+             'User-Agent':'stand-validation','Authorization':'Bearer '+E['GH_TOKEN'],
+             'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
+            res=conn.getresponse()
+            if res.status!=200:
+             suffix={401:'401',403:'403',404:'404',429:'429'}.get(res.status,'5XX' if 500<=res.status<600 else 'OTHER')
+             mark(label+'HTTP_'+suffix);need(False)
+            mark(label+'MEDIA')
+            need(res.getheader('Content-Type','').split(';')[0].strip().lower()=='application/json')
+            mark(label+'LENGTH')
+            length=res.getheader('Content-Length')
+            if length is not None:need(0<int(length)<=limit)
+            raw=res.read(limit+1)
+            need(0<len(raw)<=limit and (length is None or len(raw)==int(length)))
+            mark(label+'JSON')
+            obj=json.loads(raw);need(isinstance(obj,dict));return obj
+           finally:conn.close()
           def fetch():
+           import base64
            previous=phase
            private()
-           mark('GH_RAW_REQUEST');raw=api('/contents/'+PATH+'?ref='+SOURCE,'-H','Accept: application/vnd.github.raw+json')
+           commit=git_json('COMMIT','/commits/'+SOURCE,524288)
+           mark('GH_COMMIT_PIN');need(commit['sha']==SOURCE)
+           mark('GH_COMMIT_PATH')
+           matches=[f for f in commit['files'] if f['filename']==PATH]
+           need(len(matches)==1 and matches[0]['status'] in ('added','modified') and matches[0]['sha']==BLOB)
+           b=git_json('BLOB','/git/blobs/'+BLOB,6000000)
+           mark('GH_BLOB_PIN');need(b['sha']==BLOB)
+           mark('GH_BLOB_SIZE');need(b['size']==SIZE)
+           mark('GH_BLOB_ENCODING');need(b['encoding']=='base64' and isinstance(b['content'],str))
+           mark('GH_BLOB_BASE64')
+           raw=base64.b64decode(b['content'].replace('\n','').replace('\r',''),validate=True)
            data=source(raw)
            mark(previous)
            return data
