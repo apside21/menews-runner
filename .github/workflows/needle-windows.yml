@@ -21,11 +21,11 @@ jobs:
           import hashlib,io,json,re,stat,zipfile
           from pathlib import Path
           REPO='skyredregon/meplayable'
-          SOURCE='65e82082cd66f93bda28773815c7ec5f8afa5c0f'
-          PATH='stand/Gleam57/LLT-Gleam57.zip'
-          SHA='9f15ff75a2d452cf941d187205838d399495e52531afbfd7b0feaf01b64d85ba'
-          BLOB='401be5b52712e9c698f2c9aa889714959a1f1991'
-          SIZE=3818793
+          SOURCE='04c795f99b7df114a981eed903e9d95ae6f6d745'
+          PATH='stand/Gleam58/LLT-Gleam58.zip'
+          SHA='9eab65b0f7190ff6242e03b529880666a14a252ef215fa4d0b3b37192a5ba30a'
+          BLOB='08ab06fccf5fb985d663ab19d64db927740dd608'
+          SIZE=3819183
           PART=40*1024*1024
           phase='DRIVER'
           def mark(label):
@@ -57,7 +57,7 @@ jobs:
            mark('ZIP_LENGTH');need(len(data)==SIZE)
            mark('ZIP_SHA256');need(digest(data)==SHA)
            mark('ZIP_GIT_BLOB')
-           need(hashlib.sha1(b'blob 3818793\0'+data).hexdigest()==BLOB)
+           need(hashlib.sha1(b'blob 3819183\0'+data).hexdigest()==BLOB)
            mark('ZIP_STRUCTURE');d=archive(data)
            mark('ZIP_MANIFEST');lines=d.pop('SHA256SUMS').decode().splitlines()
            need(len(lines)==len(d)==116 and set(lines)=={digest(b)+'  '+n for n,b in d.items()})
@@ -190,7 +190,7 @@ jobs:
            d=archive(data,1024**3,12000)
            for n in ('LittleLostThings.exe','UnityPlayer.dll','LittleLostThings_Data/globalgamemanagers','LittleLostThings_Data/Managed/Assembly-CSharp.dll','MonoBleedingEdge/EmbedRuntime/mono-2.0-bdwgc.dll'):
             need(d.get(n))
-           need(all(n.startswith(('LittleLostThings_Data/','MonoBleedingEdge/')) or n in ('LittleLostThings.exe','UnityPlayer.dll','UnityCrashHandler64.exe','WinPixEventRuntime.dll') for n in d))
+           need(all(n.startswith(('LittleLostThings_Data/','MonoBleedingEdge/')) or n in ('LittleLostThings.exe','UnityPlayer.dll','UnityCrashHandler64.exe','WinPixEventRuntime.dll','D3D12/D3D12Core.dll') for n in d))
            return d
           def receive(g,h,sha):
            pull(g,h)
