@@ -21,11 +21,11 @@ jobs:
           import hashlib,io,json,re,stat,zipfile
           from pathlib import Path
           REPO='skyredregon/meplayable'
-          SOURCE='edb0a69e441272a5452706712ba450a2de5bbb61'
-          PATH='stand/Gleam56/LLT-Gleam56.zip'
-          SHA='1126b21df8dba65efdab682ce42b838d96e3a5d749d02dd40c0647c18cf99965'
-          BLOB='7e05324182cb598c419ef99e352ee851a06529cf'
-          SIZE=3818689
+          SOURCE='65e82082cd66f93bda28773815c7ec5f8afa5c0f'
+          PATH='stand/Gleam57/LLT-Gleam57.zip'
+          SHA='9f15ff75a2d452cf941d187205838d399495e52531afbfd7b0feaf01b64d85ba'
+          BLOB='401be5b52712e9c698f2c9aa889714959a1f1991'
+          SIZE=3818793
           PART=40*1024*1024
           phase='DRIVER'
           def mark(label):
@@ -57,7 +57,7 @@ jobs:
            mark('ZIP_LENGTH');need(len(data)==SIZE)
            mark('ZIP_SHA256');need(digest(data)==SHA)
            mark('ZIP_GIT_BLOB')
-           need(hashlib.sha1(b'blob 3818689\0'+data).hexdigest()==BLOB)
+           need(hashlib.sha1(b'blob 3818793\0'+data).hexdigest()==BLOB)
            mark('ZIP_STRUCTURE');d=archive(data)
            mark('ZIP_MANIFEST');lines=d.pop('SHA256SUMS').decode().splitlines()
            need(len(lines)==len(d)==116 and set(lines)=={digest(b)+'  '+n for n,b in d.items()})
