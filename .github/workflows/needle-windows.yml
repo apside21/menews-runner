@@ -4,7 +4,7 @@ name: needle-windows
 permissions: {}
 jobs:
   build:
-    if: github.repository == 'apside21/menews-runner' && github.ref == 'refs/heads/codex/commonwood51-stand'
+    if: github.repository == 'apside21/menews-runner' && github.ref == 'refs/heads/codex/commonwood51-stand-transport'
     runs-on: ubuntu-latest
     timeout-minutes: 55
     outputs:
@@ -145,7 +145,7 @@ jobs:
                   mark('GH_COMMIT_PATH')
                   hit = [f for f in commit['files'] if f['filename'] == FOLDER + n]
                   need(len(hit) == 1 and hit[0]['status'] in ('added', 'modified') and hit[0]['sha'] == b)
-                  o = git_json('BLOB', '/git/blobs/' + b, 4194304)
+                  o = git_json('BLOB', '/git/blobs/' + b, 4600000 if n == ZIP else 4194304)
                   mark('GH_BLOB_PIN'); need(o['sha'] == b and o['size'] == size)
                   mark('GH_BLOB_BASE64'); need(o['encoding'] == 'base64' and isinstance(o['content'], str))
                   got[n] = base64.b64decode(o['content'].replace('\n', '').replace('\r', ''), validate=True)
