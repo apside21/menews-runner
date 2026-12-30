@@ -4,7 +4,7 @@ name: needle-windows
 permissions: {}
 jobs:
   build:
-    if: github.repository == 'apside21/menews-runner' && github.ref == 'refs/heads/codex/gleam56-stand'
+    if: github.repository == 'apside21/menews-runner' && github.ref == 'refs/heads/codex/remember40-stand'
     runs-on: ubuntu-latest
     timeout-minutes: 55
     outputs:
@@ -17,309 +17,336 @@ jobs:
           TASK: stage
           GH_TOKEN: ${{ secrets.MENEWS_PAT }}
         run: &driver |
-          """Standalone validation driver. Private transfer only."""
-          import hashlib,io,json,re,stat,zipfile
+          """Standalone validation driver. Private transfer only. Prints nothing but fixed words and one commit id."""
+          import base64, contextlib, hashlib, http.client, io, json, os, re, stat, subprocess, sys, tempfile, time, zipfile
           from pathlib import Path
-          REPO='skyredregon/meplayable'
-          SOURCE='7fda16d66d23cda0b45f931fa55eeece6abf22b5'
-          PATH='stand/Gleam59/LLT-Gleam59.zip'
-          SHA='5379c9c472c5e33840d7df5a24c569e10708061be273f93f652ef59a46b428d9'
-          BLOB='c5a12a5b55707acd81d4134d02c0d68a3300cdf2'
-          SIZE=4151670
-          PART=40*1024*1024
-          phase='DRIVER'
+          E = os.environ
+          REPO = 'skyredregon/meplayable'
+          URL = 'https://github.com/' + REPO + '.git'
+          SOURCE = '111b894f0f418ebe77706aec4c3e2b1e21528f32'
+          FOLDER = 'coordination/llt/duet-remember40/'
+          ZIP = 'RememberGraybox39.zip'
+          FILES = {  # name: bytes, sha256, git blob
+              ZIP: (223087, 'fd4cec0896f8d3cafc68a66c4f2421c0a1636bc92b776fbb804ddc268f32651c', '2c5340fa0e3718cd0ab83356def63f5586166a46'),
+              'SHA256SUMS': (2198, '657ba31566064880790a3b58cd8a8c64c0d8c8594370a290b062fb33fc9d2c3a', '8cb6ae30a74ac6dcdbe37f5cff8774c825c207c4'),
+              'package.json': (3059, '1a8a7d469de3e07ff8edab6daab73c6ebbc469a3abe832e48896c74cd87f2133', '93d2e29f4291896ac1824f6f5ac1abaa3941b048'),
+              'judge.py': (19427, '25f708603dee4c92ede44c3e090c1cbfb6fc0de7652d210009a9e928b3bd6b6b', '96ab5fe9a551a810f39dad5860718687e5e27d68'),
+          }
+          PIN = '4423ee75828dff56037d1d1cfdac6b68e3a6ba00'
+          UNITY = '6000.0.80f1'
+          ROOT = Path(E['RUNNER_TEMP']) / 'r40'
+          BUILT = Path('project/Build/windows')
+          EXE = 'RememberGraybox.exe'
+          DATA = 'RememberGraybox_Data/'
+          MUST = (EXE, 'UnityPlayer.dll', DATA + 'globalgamemanagers', DATA + 'Managed/Assembly-CSharp.dll', 'MonoBleedingEdge/EmbedRuntime/mono-2.0-bdwgc.dll')
+          MAY = ('UnityCrashHandler64.exe', 'WinPixEventRuntime.dll')
+          INSIDE = (DATA, 'MonoBleedingEdge/', 'D3D12/')
+          ROUTES = ('roundabout', 'tearoom')
+          LIMIT, WAIT = 570, 600  # seconds: the program gives up by itself, then we end it
+          PART, TOTAL = 40 * 1024**2, 160 * 1024**2
+          phase = 'DRIVER'
+
           def mark(label):
-           global phase
-           phase=label
-          def need(b):
-           if not b:raise ValueError('gate closed')
-          def digest(b):return hashlib.sha256(b).hexdigest()
-          def archive(data,limit=8000000,count=117):
-           out={};seen=set();dirs=set()
-           with zipfile.ZipFile(io.BytesIO(data)) as z:
-            items=z.infolist()
-            need(0<len(items)<=count and sum(x.file_size for x in items)<=limit)
-            for x in items:
-             n=x.filename
-             need(x.orig_filename==n and len(n)<220 and not x.flag_bits&1)
-             need(stat.S_IFMT(x.external_attr>>16) in (0,stat.S_IFREG))
-             need(x.compress_type in (0,8) and x.file_size<=max(1,x.compress_size)*2000)
-             for p in n.split('/'):
-              need(re.fullmatch(r'[a-zA-Z0-9_. -]+',p) and not p.endswith((' ','.')))
-              need(not re.fullmatch(r'CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9]',p.split('.')[0].rstrip().upper()))
-             key=n.lower();ancestors={t.as_posix() for t in Path(key).parents}
-             need(key not in seen|dirs and not ancestors&seen)
-             seen.add(key);dirs.update(ancestors)
-             out[n]=z.read(x)
-             need(len(out[n])==x.file_size)
-           return out
-          def source(data):
-           mark('ZIP_LENGTH');need(len(data)==SIZE)
-           mark('ZIP_SHA256');need(digest(data)==SHA)
-           mark('ZIP_GIT_BLOB')
-           need(hashlib.sha1(b'blob 4151670\0'+data).hexdigest()==BLOB)
-           mark('ZIP_STRUCTURE');d=archive(data)
-           mark('ZIP_MANIFEST');lines=d.pop('SHA256SUMS').decode().splitlines()
-           need(len(lines)==len(d)==116 and set(lines)=={digest(b)+'  '+n for n,b in d.items()})
-           return d
-          import os,sys,subprocess,tempfile,contextlib
-          E=os.environ
-          ROOT=Path(E['RUNNER_TEMP'])/'s59'
-          URL='https://github.com/'+REPO+'.git'
-          PIN='4423ee75828dff56037d1d1cfdac6b68e3a6ba00'
-          def js(o):return json.dumps(o,sort_keys=True,separators=(',',':')).encode()
+              global phase
+              phase = label
+
+          def need(ok):
+              if not ok: raise ValueError('gate closed')
+
+          def digest(b): return hashlib.sha256(b).hexdigest()
+          def blob(b): return hashlib.sha1(b'blob %d\0' % len(b) + b).hexdigest()
+          def js(o): return json.dumps(o, sort_keys=True, separators=(',', ':')).encode()
+
+          def archive(data, limit, count):
+              """Every file of a ZIP, or nothing: no way out of the folder, no links, no bombs, no names that Windows reads differently."""
+              out = {}; seen = set(); dirs = set()
+              with zipfile.ZipFile(io.BytesIO(data)) as z:
+                  items = z.infolist()
+                  need(0 < len(items) <= count and sum(x.file_size for x in items) <= limit)
+                  for x in items:
+                      n = x.filename
+                      need(x.orig_filename == n and len(n) < 220 and not x.flag_bits & 1)
+                      need(stat.S_IFMT(x.external_attr >> 16) in (0, stat.S_IFREG))
+                      need(x.compress_type in (0, 8) and x.file_size <= max(1, x.compress_size) * 2000)
+                      for p in n.split('/'):
+                          need(re.fullmatch(r'[a-zA-Z0-9_. -]+', p) and not p.endswith((' ', '.')))
+                          need(not re.fullmatch(r'CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9]', p.split('.')[0].rstrip().upper()))
+                      key = n.lower(); above = {t.as_posix() for t in Path(key).parents}
+                      need(key not in seen | dirs and not above & seen)
+                      seen.add(key); dirs.update(above)
+                      out[n] = z.read(x)
+                      need(len(out[n]) == x.file_size)
+              return out
+
+          def source(got):
+              """The four files are the known ones, and they agree with each other."""
+              for n, (size, sha, b) in FILES.items():
+                  mark('SOURCE_LENGTH'); need(len(got[n]) == size)
+                  mark('SOURCE_SHA256'); need(digest(got[n]) == sha)
+                  mark('SOURCE_GIT_BLOB'); need(blob(got[n]) == b)
+              mark('SOURCE_STRUCTURE'); d = archive(got[ZIP], 8000000, 24)
+              need(all(n.startswith(('Assets/', 'Packages/', 'ProjectSettings/')) for n in d))
+              mark('SOURCE_SUMS'); lines = got['SHA256SUMS'].decode().splitlines()
+              need(len(lines) == len(d) == 24 and set(lines) == {digest(b) + '  ' + n for n, b in d.items()})
+              mark('SOURCE_PACKAGE'); p = json.loads(got['package.json'])
+              need((p['package'], p['bytes'], p['sha256'], p['gitBlob'], p['unity']) == (ZIP, *FILES[ZIP], UNITY))
+              need(p['files'] == {n: dict(bytes=len(b), gitBlob=blob(b)) for n, b in d.items()})
+              return d
+
           def ident():
-           r,a=E['GITHUB_RUN_ID'],E['GITHUB_RUN_ATTEMPT']
-           need(all(re.fullmatch('[1-9][0-9]{0,19}',v) for v in (r,a)))
-           need(re.fullmatch('[0-9a-f]{40}',E['GITHUB_SHA']))
-           return dict(run=r,attempt=a,workflow=E['GITHUB_SHA'],source=SOURCE,path=PATH,blob=BLOB,sha256=SHA,builder=PIN,target='StandaloneWindows64',method='Build.Windows',editor='6000.0.80f1')
+              r, a = E['GITHUB_RUN_ID'], E['GITHUB_RUN_ATTEMPT']
+              need(all(re.fullmatch('[1-9][0-9]{0,19}', v) for v in (r, a)))
+              need(re.fullmatch('[0-9a-f]{40}', E['GITHUB_SHA']))
+              return dict(run=r, attempt=a, workflow=E['GITHUB_SHA'], source=SOURCE, folder=FOLDER, files={n: list(v) for n, v in FILES.items()},
+                          builder=PIN, target='StandaloneWindows64', method='GrayboxBuild.Windows', editor=UNITY, exe=(BUILT / EXE).relative_to('project').as_posix())
+
           def ref():
-           m=ident();return 'refs/heads/codex/gleam56-results-'+m['run']+'-'+m['attempt']
-          def call(*args,wd=None,env=None,data=b''):
-           return subprocess.run(args,input=data,cwd=wd,env=env,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=300,check=True).stdout
-          def api(path,*args):
-           return call('gh','api','--hostname','github.com','repos/'+REPO+path,*args)
+              m = ident(); return 'refs/heads/codex/remember40-results-' + m['run'] + '-' + m['attempt']
+
+          def call(*args, wd=None, env=None, data=b''):
+              return subprocess.run(args, input=data, cwd=wd, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=300, check=True).stdout
+
           def private():
-           previous=phase
-           mark('GH_METADATA_REQUEST');raw=api('')
-           mark('GH_METADATA_JSON');m=json.loads(raw);need(isinstance(m,dict))
-           mark('GH_VISIBILITY');need(m['private'] is True)
-           mark('GH_REPOSITORY');need(m['full_name']==REPO)
-           mark('GH_PUSH_METADATA');allowed=m['permissions']['push']
-           mark('GH_PUSH_DENIED');need(allowed is True)
-           mark(previous)
-          def git_json(kind,path,limit):
-           import http.client
-           label='GH_'+kind+'_'
-           mark(label+'TRANSPORT')
-           conn=http.client.HTTPSConnection('api.github.com',timeout=90)
-           try:
-            conn.request('GET','/repos/'+REPO+path,headers={
-             'User-Agent':'stand-validation','Authorization':'Bearer '+E['GH_TOKEN'],
-             'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
-            res=conn.getresponse()
-            if res.status!=200:
-             suffix={401:'401',403:'403',404:'404',429:'429'}.get(res.status,'5XX' if 500<=res.status<600 else 'OTHER')
-             mark(label+'HTTP_'+suffix);need(False)
-            mark(label+'MEDIA')
-            need(res.getheader('Content-Type','').split(';')[0].strip().lower()=='application/json')
-            mark(label+'LENGTH')
-            length=res.getheader('Content-Length')
-            if length is not None:need(0<int(length)<=limit)
-            raw=res.read(limit+1)
-            need(0<len(raw)<=limit and (length is None or len(raw)==int(length)))
-            mark(label+'JSON')
-            obj=json.loads(raw);need(isinstance(obj,dict));return obj
-           finally:conn.close()
+              """Asked again before anything is taken or given."""
+              before = phase
+              mark('GH_METADATA_REQUEST'); raw = call('gh', 'api', '--hostname', 'github.com', 'repos/' + REPO)
+              mark('GH_METADATA_JSON'); m = json.loads(raw); need(isinstance(m, dict))
+              mark('GH_VISIBILITY'); need(m['private'] is True)
+              mark('GH_REPOSITORY'); need(m['full_name'] == REPO)
+              mark('GH_PUSH_DENIED'); need(m['permissions']['push'] is True)
+              mark(before)
+
+          def git_json(kind, path, limit):
+              label = 'GH_' + kind + '_'
+              mark(label + 'TRANSPORT')
+              conn = http.client.HTTPSConnection('api.github.com', timeout=90)
+              try:
+                  conn.request('GET', '/repos/' + REPO + path, headers={
+                      'User-Agent': 'stand-validation', 'Authorization': 'Bearer ' + E['GH_TOKEN'],
+                      'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'})
+                  res = conn.getresponse()
+                  if res.status != 200:
+                      mark(label + 'HTTP_' + {401: '401', 403: '403', 404: '404', 429: '429'}.get(res.status, '5XX' if 500 <= res.status < 600 else 'OTHER')); need(False)
+                  mark(label + 'MEDIA'); need(res.getheader('Content-Type', '').split(';')[0].strip().lower() == 'application/json')
+                  mark(label + 'LENGTH'); length = res.getheader('Content-Length')
+                  if length is not None: need(0 < int(length) <= limit)
+                  raw = res.read(limit + 1)
+                  need(0 < len(raw) <= limit and (length is None or len(raw) == int(length)))
+                  mark(label + 'JSON'); obj = json.loads(raw); need(isinstance(obj, dict)); return obj
+              finally: conn.close()
+
           def fetch():
-           import base64
-           previous=phase
-           private()
-           commit=git_json('COMMIT','/commits/'+SOURCE,524288)
-           mark('GH_COMMIT_PIN');need(commit['sha']==SOURCE)
-           mark('GH_COMMIT_PATH')
-           matches=[f for f in commit['files'] if f['filename']==PATH]
-           need(len(matches)==1 and matches[0]['status'] in ('added','modified') and matches[0]['sha']==BLOB)
-           b=git_json('BLOB','/git/blobs/'+BLOB,6000000)
-           mark('GH_BLOB_PIN');need(b['sha']==BLOB)
-           mark('GH_BLOB_SIZE');need(b['size']==SIZE)
-           mark('GH_BLOB_ENCODING');need(b['encoding']=='base64' and isinstance(b['content'],str))
-           mark('GH_BLOB_BASE64')
-           raw=base64.b64decode(b['content'].replace('\n','').replace('\r',''),validate=True)
-           data=source(raw)
-           mark(previous)
-           return data
+              before = phase
+              private()
+              commit = git_json('COMMIT', '/commits/' + SOURCE, 1048576)
+              mark('GH_COMMIT_PIN'); need(commit['sha'] == SOURCE)
+              got = {}
+              for n, (size, _, b) in FILES.items():
+                  mark('GH_COMMIT_PATH')
+                  hit = [f for f in commit['files'] if f['filename'] == FOLDER + n]
+                  need(len(hit) == 1 and hit[0]['status'] in ('added', 'modified') and hit[0]['sha'] == b)
+                  o = git_json('BLOB', '/git/blobs/' + b, 1048576)
+                  mark('GH_BLOB_PIN'); need(o['sha'] == b and o['size'] == size)
+                  mark('GH_BLOB_BASE64'); need(o['encoding'] == 'base64' and isinstance(o['content'], str))
+                  got[n] = base64.b64decode(o['content'].replace('\n', '').replace('\r', ''), validate=True)
+              d = source(got)
+              mark(before)
+              return d, got
+
           def stage():
-           d=fetch()
-           mark('WORKSPACE_PROJECT');need(not Path('project').exists())
-           mark('WORKSPACE_GIT');need(not Path('.git').exists())
-           mark('GIT_INIT')
-           call('git','init','-q')
-           mark('GIT_COMMIT')
-           call('git','-c','user.name=Stand','-c','user.email=stand@invalid.local','commit','--allow-empty','-qm','stand')
-           mark('EXTRACTION')
-           for n,b in d.items():
-            if n.startswith(('Assets/','Packages/','ProjectSettings/')):
-             f=Path('project')/n;f.parent.mkdir(parents=True,exist_ok=True);f.open('xb').write(b)
+              d, _ = fetch()
+              mark('WORKSPACE'); need(not Path('project').exists() and not Path('.git').exists())
+              mark('GIT_INIT'); call('git', 'init', '-q')
+              mark('GIT_COMMIT')
+              call('git', '-c', 'user.name=Stand', '-c', 'user.email=stand@invalid.local', 'commit', '--allow-empty', '-qm', 'stand')
+              mark('EXTRACTION')
+              for n, b in d.items():
+                  f = Path('project') / n; f.parent.mkdir(parents=True, exist_ok=True)
+                  with f.open('xb') as o: o.write(b)
+
+          def why():
+              """The build step failed: which kind it was. The words themselves stand in the log of that step."""
+              f = Path('project/Build/problems.txt')
+              mark('BUILD_NO_REPORT'); need(f.is_file() and not f.is_symlink() and f.stat().st_size <= 1048576)
+              s = f.read_text('utf-8', 'replace')
+              mark('BUILD_SHADER' if s.startswith('shader ') else 'BUILD_INPUT' if s.startswith('Active Input') else 'BUILD_PIPELINE' if s.startswith('a render pipeline')
+                   else 'BUILD_PLAYER' if s.startswith('the build ended') else 'BUILD_EXCEPTION' if s.strip() else 'BUILD_AFTER_REPORT')
+              need(False)
+
           @contextlib.contextmanager
           def store():
-           private()
-           with tempfile.TemporaryDirectory() as t:
-            ask=Path(t)/'ask.sh'
-            ask.write_bytes(b'#!/bin/sh\ncase "$1" in *Username*) echo x-access-token;; *Password*) printf "%s\\n" "$GH_TOKEN";; *) exit 1;; esac\n')
-            ask.chmod(0o700)
-            env=dict(E,GIT_ASKPASS=ask.as_posix(),GIT_TERMINAL_PROMPT='0',LC_ALL='C',GIT_CONFIG_NOSYSTEM='1',GIT_CONFIG_GLOBAL=os.devnull)
-            def git(*args,data=b''):
-             return call('git','-c','credential.helper=','-c','http.followRedirects=false','-c','user.name=Stand','-c','user.email=stand@invalid.local',*args,wd=t,env=env,data=data)
-            git('init','-q')
-            yield git
+              private()
+              with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
+                  ask = Path(t) / 'ask.sh'
+                  ask.write_bytes(b'#!/bin/sh\ncase "$1" in *Username*) echo x-access-token;; *Password*) printf "%s\\n" "$GH_TOKEN";; *) exit 1;; esac\n')
+                  ask.chmod(0o700)
+                  env = dict(E, GIT_ASKPASS=ask.as_posix(), GIT_TERMINAL_PROMPT='0', LC_ALL='C', GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull)
+                  def git(*args, data=b''):
+                      return call('git', '-c', 'credential.helper=', '-c', 'http.followRedirects=false', '-c', 'user.name=Stand', '-c', 'user.email=stand@invalid.local', *args, wd=t, env=env, data=data)
+                  git('init', '-q')
+                  yield git
+
           def head(g):
-           b=g('ls-remote','--refs',URL,ref()).decode().strip()
-           if not b:return ''
-           h,r=b.split();need(r==ref() and re.fullmatch('[0-9a-f]{40}',h));return h
-          def pull(g,h):
-           need(h and head(g)==h)
-           g('fetch','--no-tags',URL,ref())
-           need(g('rev-parse','FETCH_HEAD').decode().strip()==h)
-          def push(g,files,parent=''):
-           need(head(g)==parent)
-           if parent:
-            pull(g,parent);g('read-tree',parent)
-           for n,b in files.items():
-            need(re.fullmatch(('results/' if parent else 'transfer/')+r'[a-zA-Z0-9_.-]+',n) and len(b)<=PART)
-            obj=g('hash-object','-w','--stdin',data=b).decode().strip()
-            g('update-index','--add','--cacheinfo','100644',obj,n)
-           tree=g('write-tree').decode().strip()
-           h=g('commit-tree',tree,*(['-p',parent] if parent else []),'-m','private validation [skip ci]').decode().strip()
-           private();need(head(g)==parent)
-           g('push','--no-follow-tags',URL,h+':'+ref())
-           private();need(head(g)==h)
-           return h
-          def packed(root):
-           buf=io.BytesIO()
-           with zipfile.ZipFile(buf,'w',8) as z:
-            for f in sorted(root.rglob('*')):
-             need(not f.is_symlink())
-             if f.is_file() and not any(t.endswith(('_DoNotShip','_BackUpThisFolder_ButDontShipItWithYourGame')) for t in f.relative_to(root).parts):z.write(f,f.relative_to(root).as_posix())
-           data=buf.getvalue();unpack(data)
-           parts=[data[i:i+PART] for i in range(0,len(data),PART)]
-           meta=js(dict(ident(),size=len(data),build=digest(data),parts=list(map(digest,parts))))
-           return {'transfer/manifest.json':meta,**{'transfer/p%02d'%i:p for i,p in enumerate(parts)}}
+              b = g('ls-remote', '--refs', URL, ref()).decode().strip()
+              if not b: return ''
+              h, r = b.split(); need(r == ref() and re.fullmatch('[0-9a-f]{40}', h)); return h
+
+          def pull(g, h):
+              mark('GIT_PULL')
+              need(re.fullmatch('[0-9a-f]{40}', h) and head(g) == h)
+              g('fetch', '-q', '--no-tags', URL, ref())
+              need(g('rev-parse', 'FETCH_HEAD').decode().strip() == h)
+
+          def push(g, files, parent=''):
+              mark('GIT_REF'); need(head(g) == parent)
+              if parent: pull(g, parent); g('read-tree', parent)
+              mark('GIT_OBJECTS')
+              for n, b in files.items():
+                  need(re.fullmatch(('results/' if parent else 'transfer/') + r'[a-zA-Z0-9_.-]+', n) and len(b) <= PART)
+                  o = g('hash-object', '-w', '--stdin', data=b).decode().strip()
+                  g('update-index', '--add', '--cacheinfo', '100644', o, n)
+              tree = g('write-tree').decode().strip()
+              # both marks in front: neither a workflow nor a page preview may start from this branch
+              h = g('commit-tree', tree, *(['-p', parent] if parent else []), '-m', '[CF-Pages-Skip] [skip ci] private validation').decode().strip()
+              private(); mark('GIT_REF'); need(head(g) == parent)
+              mark('GIT_PUSH'); g('push', '-q', '--no-follow-tags', URL, h + ':' + ref())
+              private(); mark('GIT_READBACK'); need(head(g) == h)
+              return h
+
           def unpack(data):
-           need(0<len(data)<=512*1024**2)
-           d=archive(data,1024**3,12000)
-           for n in ('LittleLostThings.exe','UnityPlayer.dll','LittleLostThings_Data/globalgamemanagers','LittleLostThings_Data/Managed/Assembly-CSharp.dll','MonoBleedingEdge/EmbedRuntime/mono-2.0-bdwgc.dll'):
-            need(d.get(n))
-           need(all(n.startswith(('LittleLostThings_Data/','MonoBleedingEdge/')) or n in ('LittleLostThings.exe','UnityPlayer.dll','UnityCrashHandler64.exe','WinPixEventRuntime.dll','D3D12/D3D12Core.dll') for n in d))
-           return d
-          def receive(g,h,sha):
-           pull(g,h)
-           def read(n):return g('cat-file','blob',h+':transfer/'+n)
-           raw=read('manifest.json');need(digest(raw)==sha)
-           m=json.loads(raw);need(all(m[k]==v for k,v in ident().items()))
-           need(1<=len(m['parts'])<=13)
-           parts=[]
-           for i,s in enumerate(m['parts']):
-            p=read('p%02d'%i);need(0<len(p)<=PART and digest(p)==s);parts.append(p)
-           data=b''.join(parts);need(len(data)==m['size'] and digest(data)==m['build'])
-           unpack(data);return data
+              need(0 < len(data) <= 512 * 1024**2)
+              d = archive(data, 1024**3, 12000)
+              need(all(d.get(n) for n in MUST))
+              need(all(n in MUST + MAY or n.startswith(INSIDE) for n in d))
+              return d
+
+          def prints(d): return {n: digest(d[n]) for n in MUST}
+
+          def packed(root):
+              mark('BUILD_OUTPUT_PATH'); need((root / EXE).is_file())
+              mark('BUILD_OUTPUT_FILES'); buf = io.BytesIO()
+              with zipfile.ZipFile(buf, 'w', 8) as z:
+                  for f in sorted(root.rglob('*')):
+                      need(not f.is_symlink())
+                      if f.is_file() and not any(t.endswith(('_DoNotShip', '_BackUpThisFolder_ButDontShipItWithYourGame')) for t in f.relative_to(root).parts): z.write(f, f.relative_to(root).as_posix())
+              data = buf.getvalue(); d = unpack(data)
+              parts = [data[i:i + PART] for i in range(0, len(data), PART)]
+              meta = js(dict(ident(), size=len(data), build=digest(data), player=prints(d), parts=[digest(p) for p in parts]))
+              return {'transfer/manifest.json': meta, **{'transfer/p%02d' % i: p for i, p in enumerate(parts)}}
+
+          def receive(g, h, sha):
+              pull(g, h)
+              def read(n): return g('cat-file', 'blob', h + ':transfer/' + n)
+              mark('TRANSFER_MANIFEST'); raw = read('manifest.json'); need(digest(raw) == sha)
+              m = json.loads(raw); need(all(m[k] == v for k, v in ident().items()) and 1 <= len(m['parts']) <= 13)
+              mark('TRANSFER_PARTS'); parts = []
+              for i, s in enumerate(m['parts']):
+                  p = read('p%02d' % i); need(0 < len(p) <= PART and digest(p) == s); parts.append(p)
+              data = b''.join(parts); need(len(data) == m['size'] and digest(data) == m['build'])
+              mark('TRANSFER_PLAYER'); need(prints(unpack(data)) == m['player'])
+              return data, m
+
           def send():
-           files=packed(Path('project/Build/windows'))
-           with store() as g:h=push(g,files)
-           sha=digest(files['transfer/manifest.json'])
-           with store() as g:receive(g,h,sha)
-           with open(E['GITHUB_OUTPUT'],'a') as f:print('tip='+h+'\nmanifest='+sha,file=f)
+              files = packed(BUILT)
+              with store() as g: h = push(g, files)
+              sha = digest(files['transfer/manifest.json'])
+              with store() as g: receive(g, h, sha)
+              mark('OUTPUT')
+              with open(E['GITHUB_OUTPUT'], 'a') as f: print('tip=' + h + '\nmanifest=' + sha, file=f)
+
           def take():
-           ROOT.mkdir()
-           d=fetch()
-           (ROOT/'check_run.py').write_bytes(d['source/check_run.py'])
-           with store() as g:
-            (ROOT/'player.zip').write_bytes(receive(g,E['TIP'],E['MANIFEST']))
-          PS=r"""
-          $ErrorActionPreference='Stop'
-          Add-Type -AssemblyName System.Drawing
-          $files=@(Get-ChildItem -LiteralPath . -File -Filter '*.jpg')
-          if ($files.Count -ne 12) {exit 2}
-          foreach ($f in $files) {
-           $s=[IO.File]::OpenRead($f.FullName)
-           $im=[Drawing.Image]::FromStream($s,$false,$true)
-           if ($im.RawFormat.Guid -ne [Drawing.Imaging.ImageFormat]::Jpeg.Guid -or ($im.Width -ne 1280 -and $im.Width -ne 1024) -or $im.Height -ne 720) {exit 3}
-           $b=[Drawing.Bitmap]::new($im)
-           $lo=765; $hi=0
-           for ($x=[int]($im.Width/5);$x -lt [int]($im.Width*4/5);$x+=17) {for ($y=144;$y -lt 576;$y+=17) {
-            $p=$b.GetPixel($x,$y);$v=[int]$p.R+$p.G+$p.B
-            $lo=[Math]::Min($lo,$v);$hi=[Math]::Max($hi,$v)
-           }}
-           $b.Dispose();$im.Dispose();$s.Dispose()
-           if (($hi-$lo) -lt 30) {exit 4}
-          }
-          exit 0
-          """
+              ROOT.mkdir(); (ROOT / 'receipt').mkdir()
+              _, got = fetch()
+              (ROOT / 'judge.py').write_bytes(got['judge.py'])
+              with store() as g: data, m = receive(g, E['TIP'], E['MANIFEST'])
+              (ROOT / 'player.zip').write_bytes(data); (ROOT / 'player.json').write_bytes(js(m))
+
           def childenv():
-           return {k:v for k,v in E.items() if k.upper() in 'SYSTEMROOT WINDIR TEMP TMP USERPROFILE APPDATA LOCALAPPDATA PROGRAMDATA PROGRAMFILES PROGRAMFILES(X86) HOMEDRIVE HOMEPATH USERNAME COMPUTERNAME SYSTEMDRIVE PROCESSOR_ARCHITECTURE PATH COMSPEC'.split()}
-          def decode(folder):
-           call('powershell.exe','-NoProfile','-NonInteractive','-Command',PS,wd=folder,env=childenv())
-          def collect(folder,r,code,log,out,judge):
-           need(log.is_file() and log.stat().st_size<=16*1024**2)
-           lines=log.read_text(encoding='utf-8-sig',errors='replace').splitlines()
-           end=[s for s in lines if '[G56] END' in s]
-           faults=re.findall(r'exception|shader error|error shader|fatal error|crash!!!|failed to load|missing script|shader .*?not supported','\n'.join(lines),re.I)
-           success=end==['[G56] END '+r+' pass exit=0']
-           safe=[js(dict(exit=code,passMarker=success,errors=len(faults),lines=len(lines),rawHash=digest(log.read_bytes())))]
-           for i,line in enumerate(lines):
-            if re.fullmatch(r'\[G56\] END (amber|mint) [a-z-]+ exit=[0-9]+',line):safe.append(line.encode())
-            for token in ('exception','shader error','fatal error','failed to load','missing script','crash!!!'):
-             if token in line.lower():safe.append(js(dict(line=i+1,category=token)))
-            if len(safe)>=128:break
-           (out/(r+'.log')).write_bytes(b'\n'.join(safe))
-           folders=list((folder/'Gleam56Evidence').iterdir())
-           need(len(folders)==1 and re.fullmatch(r+'-[0-9a-f]{32}',folders[0].name))
-           root=folders[0];need(not root.is_symlink())
-           files={}
-           for f in root.iterdir():
-            need(not f.is_symlink() and f.is_file() and re.fullmatch(r'events\.jsonl|[01]\d-[a-z0-9-]+\.jpg',f.name))
-            need(f.stat().st_size<=(1048576 if f.name=='events.jsonl' else 5000000))
-            files[f.name]=f.read_bytes()
-            (out/(r+'-'+f.name)).write_bytes(files[f.name])
-           rows=[json.loads(s) for s in files.pop('events.jsonl').decode('utf-8-sig').splitlines()]
-           need(code==0 and success and not faults and len(files)==12)
-           need(judge(rows,r,files.__getitem__))
-           decode(root)
+              return {k: v for k, v in E.items() if k.upper() in 'SYSTEMROOT WINDIR TEMP TMP USERPROFILE APPDATA LOCALAPPDATA PROGRAMDATA PROGRAMFILES PROGRAMFILES(X86) HOMEDRIVE HOMEPATH USERNAME COMPUTERNAME SYSTEMDRIVE PROCESSOR_ARCHITECTURE PATH COMSPEC'.split()}
+
+          def run(route, game, out):
+              """One route in a window of its own, drawn by the processor. Gives what is known about it."""
+              log = ROOT / (route + '.txt'); begun = time.monotonic(); s = dict(state='START', code=-1)
+              try:
+                  s['code'] = subprocess.run([str(game / EXE), '-auto', route, '-limit', str(LIMIT), '-out', str(out), '-logFile', str(log), '-screen-fullscreen', '0', '-screen-width', '1280', '-screen-height', '720', '-force-driver-type-warp'],
+                                             cwd=game, env=childenv(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=WAIT).returncode
+                  s['state'] = {0: 'PLAYED', 1: 'FAILED', 2: 'BROKEN', 3: 'LATE'}.get(s['code'], 'CRASHED')
+              except subprocess.TimeoutExpired: s.update(state='TIMEOUT', code=124)
+              except OSError: pass
+              s['seconds'] = round(time.monotonic() - begun, 1)
+              if log.is_file():
+                  raw = log.read_bytes()[-16 * 1024**2:]; text = raw.decode('utf-8-sig', 'replace')
+                  s['log'] = dict(bytes=log.stat().st_size, sha256=digest(raw), end=text.count('GRAYBOX ' + route + ' good, code 0,'),
+                                  words={w: text.lower().count(w) for w in ('exception', 'shader error', 'fatal error', 'failed to load', 'crash!!!')})
+              return s
+
           def play():
-           need(not E.get('GH_TOKEN'))
-           sys.path.insert(0,str(ROOT))
-           from check_run import judge
-           out=ROOT/'receipt';out.mkdir()
-           files=unpack((ROOT/'player.zip').read_bytes())
-           status={}
-           for r in ('amber','mint'):
-            status[r]='setup'
-            try:
-             wd=ROOT/r;wd.mkdir()
-             for n,b in files.items():
-              p=wd/n;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(b)
-             log=ROOT/(r+'.txt')
-             status[r]='launch'
-             try:
-              code=subprocess.run([str(wd/'LittleLostThings.exe'),'--gleam56='+r,'-screen-fullscreen','0','-screen-width','1280','-screen-height','720','-logFile',str(log)],cwd=wd,env=childenv(),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=540).returncode
-             except subprocess.TimeoutExpired:code=124
-             status[r]='timeout' if code==124 else 'evidence'
-             collect(wd,r,code,log,out,judge);status[r]='pass'
-            except subprocess.CalledProcessError:status[r]='jpeg-decode'
-            except Exception:pass
-           (out/'status.json').write_bytes(js(status))
+              need(not E.get('GH_TOKEN'))
+              receipt = ROOT / 'receipt'; status = dict(routes={r: dict(state='NOT_STARTED') for r in ROUTES}, judge='NOT_ASKED')
+              def write(): (receipt / 'status.json').write_bytes(js(status))
+              write()
+              game = ROOT / 'game'; out = ROOT / 'out'; out.mkdir(); since = time.time()
+              mark('PLAY_UNPACK')
+              for n, b in unpack((ROOT / 'player.zip').read_bytes()).items():
+                  p = game / n; p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(b)
+              mark('PLAY_ROUTES')
+              for r in ROUTES: status['routes'][r] = run(r, game, out); write()
+              mark('PLAY_JUDGE'); verdict = ROOT / 'verdict.json'; status['judge'] = 'NO_VERDICT'; write()
+              code = subprocess.run([sys.executable, '-I', str(ROOT / 'judge.py'), str(out), '--codes', *(r + '=' + str(status['routes'][r]['code']) for r in ROUTES), '--since', str(since), '--json', str(verdict)],
+                                    cwd=ROOT, env=childenv(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=300).returncode
+              v = json.loads(verdict.read_bytes()); need((code, v['accepted']) in ((0, True), (1, False)))
+              (receipt / 'verdict.json').write_bytes(verdict.read_bytes())
+              status['judge'] = 'ACCEPTED' if v['accepted'] else 'REFUSED'; write()
+
+          def gather():
+              """What goes back: the reports, every picture, and for a route that went wrong the end of its log. Only to the private place."""
+              files = {}; receipt = ROOT / 'receipt'; left = 0
+              for n in ('status.json', 'verdict.json'):
+                  if (receipt / n).is_file(): files['results/' + n] = (receipt / n).read_bytes()
+              status = json.loads(files['results/status.json'])
+              for r in ROUTES:
+                  here = ROOT / 'out' / r
+                  for f in sorted(here.iterdir()) if here.is_dir() else ():
+                      if f.is_symlink() or not f.is_file() or f.stat().st_size > 8 * 1024**2: left += 1; continue
+                      if f.name in ('report.json', 'session.jsonl'): files['results/' + r + '-' + f.name] = f.read_bytes()
+                      elif re.fullmatch(r + r'-[a-z-]{1,30}\.png', f.name): files['results/' + f.name] = f.read_bytes()
+                      else: left += 1
+                  log = ROOT / (r + '.txt')
+                  if log.is_file() and (status['judge'] != 'ACCEPTED' or status['routes'][r].get('code') != 0): files['results/' + r + '-end-of-log.txt'] = log.read_bytes()[-262144:]
+              need(sum(map(len, files.values())) <= TOTAL and len(files) <= 80)
+              return files, status, left
+
           def finish():
-           out=ROOT/'receipt'
-           files={}
-           for f in out.iterdir():
-            need(f.is_file() and not f.is_symlink() and f.stat().st_size<=5000000)
-            need(re.fullmatch(r'status\.json|(amber|mint)(\.log|-events\.jsonl|-[01]\d-[a-z0-9-]+\.jpg)',f.name))
-            files['results/'+f.name]=f.read_bytes()
-           status=json.loads(files['results/status.json'])
-           files['results/receipt.json']=js(dict(ident(),parent=E['TIP'],manifest=E['MANIFEST'],hashes={k:digest(v) for k,v in files.items()}))
-           with store() as g:h=push(g,files,E['TIP'])
-           with store() as g:
-            pull(g,h)
-            for n,b in files.items():need(g('cat-file','blob',h+':'+n)==b)
-           print(h)
-           need(status=={'amber':'pass','mint':'pass'})
+              mark('RESULTS_GATHER'); files, status, left = gather()
+              m = json.loads((ROOT / 'player.json').read_bytes())
+              files['results/receipt.json'] = js(dict(ident(), parent=E['TIP'], manifest=E['MANIFEST'], build=m['build'], player=m['player'], notTaken=left, hashes={k: digest(v) for k, v in files.items()}))
+              with store() as g: h = push(g, files, E['TIP'])
+              with store() as g:
+                  pull(g, h); mark('GIT_READBACK')
+                  for n, b in files.items(): need(g('cat-file', 'blob', h + ':' + n) == b)
+              print(h)
+              for r in ROUTES:
+                  state = status['routes'][r]['state']
+                  if state != 'PLAYED':
+                      mark('ROUTE'); need(state in ('NOT_STARTED', 'START', 'FAILED', 'BROKEN', 'LATE', 'TIMEOUT', 'CRASHED'))
+                      mark('ROUTE_' + r.upper() + '_' + state); need(False)
+              mark('JUDGE'); need(status['judge'] in ('NOT_ASKED', 'NO_VERDICT', 'REFUSED', 'ACCEPTED'))
+              mark('JUDGE_' + status['judge']); need(status['judge'] == 'ACCEPTED')
+
           def main(task):
-           try:
-            mark('DEBUG')
-            need(E.get('RUNNER_DEBUG')!='1')
-            mark('IDENTITY');ident()
-            mark('TASK')
-            mark(dict(stage='STAGE',send='SEND',take='TAKE',play='PLAY',finish='FINISH')[task])
-            if task!='play':
-             previous=phase
-             mark('GH_AUTH_ABSENT');need(bool(E.get('GH_TOKEN')))
-             mark(previous)
-            dict(stage=stage,send=send,take=take,play=play,finish=finish)[task]()
-           except BaseException:
-            print('Validation failed ['+phase+']');sys.exit(1)
-           print('Step complete')
+              try:
+                  mark('DEBUG'); need(E.get('RUNNER_DEBUG') != '1')
+                  mark('IDENTITY'); ident()
+                  mark('TASK'); work = dict(stage=stage, why=why, send=send, take=take, play=play, finish=finish)[task]
+                  if task not in ('play', 'why'): mark('GH_AUTH_ABSENT'); need(bool(E.get('GH_TOKEN')))
+                  mark(task.upper()); work()
+              except BaseException:
+                  print('Validation failed [' + phase + ']'); sys.exit(1)
+              print('Step complete')
+
           main(E['TASK'])
-      - uses: game-ci/unity-builder@4423ee75828dff56037d1d1cfdac6b68e3a6ba00
+      - id: game
+        uses: game-ci/unity-builder@4423ee75828dff56037d1d1cfdac6b68e3a6ba00
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
@@ -328,9 +355,15 @@ jobs:
           projectPath: project
           targetPlatform: StandaloneWindows64
           unityVersion: 6000.0.80f1
-          buildMethod: Build.Windows
+          buildMethod: GrayboxBuild.Windows
           versioning: None
           allowDirtyBuild: true
+      - id: why
+        if: failure() && steps.game.conclusion == 'failure'
+        shell: python
+        env:
+          TASK: why
+        run: *driver
       - id: send
         shell: python
         env:
@@ -357,6 +390,7 @@ jobs:
           TASK: play
         run: *driver
       - id: finish
+        if: always() && steps.take.conclusion == 'success'
         shell: python
         env:
           TASK: finish
