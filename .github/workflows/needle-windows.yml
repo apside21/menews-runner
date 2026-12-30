@@ -4,7 +4,7 @@ name: needle-windows
 permissions: {}
 jobs:
   build:
-    if: github.repository == 'apside21/menews-runner' && github.ref == 'refs/heads/codex/commonwood46-stand'
+    if: github.repository == 'apside21/menews-runner' && github.ref == 'refs/heads/codex/commonwood47-stand'
     runs-on: ubuntu-latest
     timeout-minutes: 55
     outputs:
@@ -23,13 +23,13 @@ jobs:
           E = os.environ
           REPO = 'skyredregon/meplayable'
           URL = 'https://github.com/' + REPO + '.git'
-          SOURCE = 'ea78e33ecf74080006b9e3c5df732ed8f124132c'
-          FOLDER = 'coordination/llt/duet-commonwood46/'
-          ZIP = 'RememberGraybox46.zip'
+          SOURCE = '555256a8ae753cfcc845d33492d0b6be1c114e97'
+          FOLDER = 'coordination/llt/duet-commonwood47/'
+          ZIP = 'RememberGraybox47.zip'
           FILES = {  # name: bytes, sha256, git blob
-              ZIP: (1075028, '3f3456a9feeddec0255e1207192c0b2c5311e7cd489a72e6cfae1441628addbe', '60ab81065e5e5409f33cab2d14712b398dc8bc1c'),
-              'SHA256SUMS': (4680, 'bcbdf115301ec987671dc09b58c263d7c3cb9f700623360314a8b68afe7e5b7a', '450e5b622a6cf6b1f00980f2f84fa6bda6700711'),
-              'package.json': (6104, 'db57920047b64450aeec632192cc6faf8262ae066e1be266b13d0c6395c3b1cd', 'c18eff3f4e8544485c64f0dc6fd62a91d02df155'),
+              ZIP: (2964259, '2fd8fdbf750983445d502da8940676defd8c4bb02982a856e0298046af2b28bd', '78d183b6908c43fb047a2db0e6a0362f183b8fb8'),
+              'SHA256SUMS': (6871, 'f49b36c1c68d9bf3a6c4e3730d528bf183202beb0a56dfc33279477410821ef6', '4f8ba3fac75f10136dcdb4564558a24aef574dcb'),
+              'package.json': (8782, '24ea97a2eeefc39ee1065c78bf7f0e080f6a384d441474bec39d50c5b11630c2', '3854c1054eef51dfd8ba84aa93381926b70c1b09'),
               'judge.py': (23146, '379c3c44152ee63de14531764fbd3f2e80b6142dbdde6d8ae5e533d5c77a91c9', '37ccfe34f6a3bdabed3a44d8463ab3d18d2a000a'),
           }
           PIN = '4423ee75828dff56037d1d1cfdac6b68e3a6ba00'
@@ -84,10 +84,10 @@ jobs:
                   mark('SOURCE_LENGTH'); need(len(got[n]) == size)
                   mark('SOURCE_SHA256'); need(digest(got[n]) == sha)
                   mark('SOURCE_GIT_BLOB'); need(blob(got[n]) == b)
-              mark('SOURCE_STRUCTURE'); d = archive(got[ZIP], 8000000, 50)
+              mark('SOURCE_STRUCTURE'); d = archive(got[ZIP], 8000000, 72)
               need(all(n.startswith(('Assets/', 'Packages/', 'ProjectSettings/')) for n in d))
               mark('SOURCE_SUMS'); lines = got['SHA256SUMS'].decode().splitlines()
-              need(len(lines) == len(d) == 50 and set(lines) == {digest(b) + '  ' + n for n, b in d.items()})
+              need(len(lines) == len(d) == 72 and set(lines) == {digest(b) + '  ' + n for n, b in d.items()})
               mark('SOURCE_PACKAGE'); p = json.loads(got['package.json'])
               need((p['package'], p['bytes'], p['sha256'], p['gitBlob'], p['unity']) == (ZIP, *FILES[ZIP], UNITY))
               need(p['files'] == {n: dict(bytes=len(b), gitBlob=blob(b)) for n, b in d.items()})
@@ -101,7 +101,7 @@ jobs:
                           builder=PIN, target='StandaloneWindows64', method='GrayboxBuild.Windows', editor=UNITY, exe=(BUILT / EXE).relative_to('project').as_posix())
 
           def ref():
-              m = ident(); return 'refs/heads/codex/commonwood46-results-' + m['run'] + '-' + m['attempt']
+              m = ident(); return 'refs/heads/codex/commonwood47-results-' + m['run'] + '-' + m['attempt']
 
           def call(*args, wd=None, env=None, data=b''):
               return subprocess.run(args, input=data, cwd=wd, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=300, check=True).stdout
