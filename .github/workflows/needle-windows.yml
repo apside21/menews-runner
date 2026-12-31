@@ -3,11 +3,11 @@ name: Managed diagnostic
 permissions: {}
 jobs:
   verify:
-    if: github.repository == 'apside21/menews-runner' && github.ref == 'refs/heads/codex/native63-stand'
+    if: github.repository == 'apside21/menews-runner' && github.ref == 'refs/heads/codex/native63b-stand'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      H: 9cf38ab918f5d8af35af3cef923696af8b58e192d511b7c869bc4c493d81ca6c
+      H: 2ec6c4a9fb61f2c4625d17f445a23a001e2a01dc3082349663925e2109e72016
     steps:
       - name: Private inputs
         env:
@@ -26,7 +26,7 @@ jobs:
           try:
               if get('')['private'] is not True:raise ValueError
               phase='HELPER_GET'
-              r=get('/git/blobs/e349168b5a12cb36e503429d17902471a5f970ef')
+              r=get('/git/blobs/4caf889f4dcf80019224106f6d64384f537b7529')
               phase='HELPER_BYTES'
               if r['encoding']!='base64':raise ValueError
               b=base64.b64decode(''.join(r['content'].split()),validate=True)
