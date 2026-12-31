@@ -4,7 +4,7 @@ name: needle-windows
 permissions: {}
 jobs:
   build:
-    if: github.repository == 'apside21/menews-runner' && github.ref == 'refs/heads/codex/commonwood52-stand'
+    if: github.repository == 'apside21/menews-runner' && github.ref == 'refs/heads/codex/commonwood57-stand'
     runs-on: ubuntu-latest
     timeout-minutes: 55
     outputs:
@@ -23,13 +23,13 @@ jobs:
           E = os.environ
           REPO = 'skyredregon/meplayable'
           URL = 'https://github.com/' + REPO + '.git'
-          SOURCE = 'a0914eb69713368681e6323d3c8d8155c0773338'
-          FOLDER = 'coordination/llt/duet-commonwood52/'
-          ZIP = 'RememberGraybox52.zip'
+          SOURCE = 'ee7ec5f7de51ca5c35dabc42a0cf8bfebaa69910'
+          FOLDER = 'coordination/llt/duet-commonwood57/'
+          ZIP = 'RememberGraybox57.zip'
           FILES = {  # name: bytes, sha256, git blob
-              ZIP: (3255060, '6ceaf0a24a19d3067afb4556e62257f4165a285583db0554d4ebd206c483828e', '94abfbb8076188950ecc50bc2a6c1d4505d6b3a8'),
-              'SHA256SUMS': (9658, '406e2bb640122c467f1ed43a7de56c1e1ff943f54540bc74050696df5f7f3987', '6ba2383dbca86d9460bbfbc1de2e1908a0d0b7b2'),
-              'package.json': (12171, '5420a28760d518fe241289b7a927e577a5441f68842ea9833062f6fa9a3a62ac', 'd3ffe1035c48be1d47c08cee3f0a486063204290'),
+              ZIP: (3255274, '133c464e1e609972746cf11278f2391d9155286ce85e7f1e8d014639f5a292c7', '2c2f4ed744e17e2b7442a23ee651b48bc24e25f6'),
+              'SHA256SUMS': (9658, '345fd5165492fb237bd8f0697d77e9e0207f4a364b12439ba746d6cbc43ba03b', '2d66259853fb01291077940e9c73d6455a5bb57f'),
+              'package.json': (12171, '8886f9e05fcca6689bc734d2b807f685afba6651941cd2e1a64daa3e626c906e', '81182cfc646129def26c60aa7064eb5c470c95fc'),
               'judge.py': (23146, '379c3c44152ee63de14531764fbd3f2e80b6142dbdde6d8ae5e533d5c77a91c9', '37ccfe34f6a3bdabed3a44d8463ab3d18d2a000a'),
           }
           PIN = '4423ee75828dff56037d1d1cfdac6b68e3a6ba00'
@@ -101,7 +101,7 @@ jobs:
                           builder=PIN, target='StandaloneWindows64', method='GrayboxBuild.Windows', editor=UNITY, exe=(BUILT / EXE).relative_to('project').as_posix())
 
           def ref():
-              m = ident(); return 'refs/heads/codex/commonwood52-results-' + m['run'] + '-' + m['attempt']
+              m = ident(); return 'refs/heads/codex/commonwood57-results-' + m['run'] + '-' + m['attempt']
 
           def call(*args, wd=None, env=None, data=b''):
               return subprocess.run(args, input=data, cwd=wd, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=300, check=True).stdout
