@@ -4,7 +4,7 @@ name: needle-windows
 permissions: {}
 jobs:
   build:
-    if: github.repository == 'apside21/menews-runner' && github.ref == 'refs/heads/codex/commonwood58-stand'
+    if: github.repository == 'apside21/menews-runner' && github.ref == 'refs/heads/codex/commonwood58-order-stand'
     runs-on: ubuntu-latest
     timeout-minutes: 55
     outputs:
@@ -101,7 +101,7 @@ jobs:
                           builder=PIN, target='StandaloneWindows64', method='GrayboxBuild.Windows', editor=UNITY, exe=(BUILT / EXE).relative_to('project').as_posix())
 
           def ref():
-              m = ident(); return 'refs/heads/codex/commonwood58-results-' + m['run'] + '-' + m['attempt']
+              m = ident(); return 'refs/heads/codex/commonwood58-order-results-' + m['run'] + '-' + m['attempt']
 
           def call(*args, wd=None, env=None, data=b''):
               return subprocess.run(args, input=data, cwd=wd, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=300, check=True).stdout
@@ -290,7 +290,7 @@ jobs:
               for n, b in unpack((ROOT / 'player.zip').read_bytes()).items():
                   p = game / n; p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(b)
               mark('PLAY_ROUTES')
-              for r in ROUTES: status['routes'][r] = run(r, game, out); write()
+              for r in reversed(ROUTES): status['routes'][r] = run(r, game, out); write()
               mark('PLAY_JUDGE'); verdict = ROOT / 'verdict.json'; status['judge'] = 'NO_VERDICT'; write()
               code = subprocess.run([sys.executable, '-I', str(ROOT / 'judge.py'), str(out), '--codes', *(r + '=' + str(status['routes'][r]['code']) for r in ROUTES), '--since', str(since), '--json', str(verdict)],
                                     cwd=ROOT, env=childenv(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=300).returncode
