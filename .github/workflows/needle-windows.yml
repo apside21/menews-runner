@@ -4,7 +4,7 @@ name: needle-windows
 permissions: {}
 jobs:
   build:
-    if: github.repository == 'apside21/menews-runner' && github.ref == 'refs/heads/codex/homecoming63-stand'
+    if: github.repository == 'apside21/menews-runner' && github.ref == 'refs/heads/codex/clearing-standalone-stand'
     runs-on: ubuntu-latest
     timeout-minutes: 55
     outputs:
@@ -23,15 +23,15 @@ jobs:
           E = os.environ
           REPO = 'skyredregon/meplayable'
           URL = 'https://github.com/' + REPO + '.git'
-          SOURCE = '47695c2b07e1a21bbba98ccef78237bd3bd58d68'
+          SOURCE = 'a86cc73313479ddc85e5fe2dcbf4382ed7839f89'
           JUDGE_SOURCE = '56b2b9d342d8228ed2d2e2fe7205520767a5706d'
           JUDGE_FOLDER = 'coordination/llt/duet-links58/'
-          FOLDER = 'coordination/llt/duet-homecoming63/'
-          ZIP = 'RememberHomecoming63.zip'
+          FOLDER = 'coordination/llt/duet-first-clearing/'
+          ZIP = 'RememberFirstClearing.zip'
           FILES = {  # name: bytes, sha256, git blob
-              ZIP: (3586106, '4eb0d6272604dfbb0165154ca55b37bb315d4bd0910c2447dec83f7d78326dcf', '2da344f8809144ad61ef5e6ba7ab819ee10be5a1'),
-              'SHA256SUMS': (11957, 'e24211f69a9e88dd9527efe5fa63ebc8c9edea5b96d7f17bdd776b4846f2cede', 'cffaf3f3269f5321ef5ef5805e5ee68a366b1803'),
-              'package.json': (15013, '4cec6299ddeadb999b5e57a698d7c310020e6151594366e3ab7a4e47a7b3c606', '9d27a6354d1143187ccb05cc4ab49f3737a3c2c7'),
+              ZIP: (3643123, '1bffc3296a797823e37fcded3e77d7e0434e669650576837d385a9fd7939a212', 'b9f5aa4a1d844541cfe546ed08a83675bbf0d0f1'),
+              'SHA256SUMS': (12424, 'ccbacf9a4d74d6d8a68e8beadebdf36bfb6e8325617c987067e031a92d0777ed', 'efb8b0ef4d3b151c09d076b25f6252472692adcd'),
+              'package.json': (15589, 'a19b2dcffb2f51bb5c8d5e5c86c96dd26dddc0798a5146fe441d1f982f02d1d3', '754eb6b22dff75f9ccbea055bb04ffa73ec99979'),
               'judge.py': (23146, '379c3c44152ee63de14531764fbd3f2e80b6142dbdde6d8ae5e533d5c77a91c9', '37ccfe34f6a3bdabed3a44d8463ab3d18d2a000a'),
           }
           PIN = '4423ee75828dff56037d1d1cfdac6b68e3a6ba00'
@@ -44,7 +44,7 @@ jobs:
           MAY = ('UnityCrashHandler64.exe', 'WinPixEventRuntime.dll')
           INSIDE = (DATA, 'MonoBleedingEdge/', 'D3D12/')
           ROUTES = ('roundabout', 'tearoom')
-          LINK_ROUTES = ('homecoming', 'firststeps')
+          LINK_ROUTES = ('clearing', 'firststeps')
           LIMIT, WAIT = 570, 600  # seconds: the program gives up by itself, then we end it
           PART, TOTAL = 40 * 1024**2, 160 * 1024**2
           phase = 'DRIVER'
@@ -87,14 +87,14 @@ jobs:
                   mark('SOURCE_LENGTH'); need(len(got[n]) == size)
                   mark('SOURCE_SHA256'); need(digest(got[n]) == sha)
                   mark('SOURCE_GIT_BLOB'); need(blob(got[n]) == b)
-              mark('SOURCE_STRUCTURE'); d = archive(got[ZIP], 8000000, 125)
+              mark('SOURCE_STRUCTURE'); d = archive(got[ZIP], 8000000, 130)
               need(all(n.startswith(('Assets/', 'Packages/', 'ProjectSettings/')) for n in d))
               mark('SOURCE_SUMS'); lines = got['SHA256SUMS'].decode().splitlines()
-              need(len(lines) == len(d) == 125 and set(lines) == {digest(b) + '  ' + n for n, b in d.items()})
+              need(len(lines) == len(d) == 130 and set(lines) == {digest(b) + '  ' + n for n, b in d.items()})
               mark('SOURCE_PACKAGE'); p = json.loads(got['package.json'])
               need((p['package'], p['bytes'], p['sha256'], p['gitBlob'], p['unity']) == (ZIP, *FILES[ZIP], UNITY))
-              need(p['sourceCommit']=='ff6a4b727150bd2d2594cb4f09a88e41e755fd77' and p['sourceFolder']=='coordination/llt/duet-remember36/graybox')
-              need(blob(d['Assets/Graybox/HomeWalk.cs'])=='3504dcd0e8288259197f72b739cbd4c3772cd229')
+              need(p['sourceCommit']=='ebd0cde35bbfc387c8cb5f313af202acc4041b22' and p['sourceFolder']=='coordination/llt/duet-remember36/graybox')
+              need(blob(d['Assets/Graybox/ClearWalk.cs'])=='ebbf54f8513b2c59d1c97b6adff9a3e7695d7011')
               need(p['files'] == {n: dict(bytes=len(b), gitBlob=blob(b)) for n, b in d.items()})
               return d
 
@@ -102,11 +102,11 @@ jobs:
               r, a = E['GITHUB_RUN_ID'], E['GITHUB_RUN_ATTEMPT']
               need(all(re.fullmatch('[1-9][0-9]{0,19}', v) for v in (r, a)))
               need(re.fullmatch('[0-9a-f]{40}', E['GITHUB_SHA']))
-              return dict(run=r, attempt=a, workflow=E['GITHUB_SHA'], source=SOURCE, gameSource='ff6a4b727150bd2d2594cb4f09a88e41e755fd77', folder=FOLDER, judgeSource=JUDGE_SOURCE, judgeFolder=JUDGE_FOLDER, files={n: list(v) for n, v in FILES.items()},
+              return dict(run=r, attempt=a, workflow=E['GITHUB_SHA'], source=SOURCE, gameSource='ebd0cde35bbfc387c8cb5f313af202acc4041b22', folder=FOLDER, judgeSource=JUDGE_SOURCE, judgeFolder=JUDGE_FOLDER, files={n: list(v) for n, v in FILES.items()},
                           builder=PIN, target='StandaloneWindows64', method='GrayboxBuild.Windows', editor=UNITY, exe=(BUILT / EXE).relative_to('project').as_posix())
 
           def ref():
-              m = ident(); return 'refs/heads/codex/homecoming63-results-' + m['run'] + '-' + m['attempt']
+              m = ident(); return 'refs/heads/codex/clearing-standalone-results-' + m['run'] + '-' + m['attempt']
 
           def call(*args, wd=None, env=None, data=b''):
               return subprocess.run(args, input=data, cwd=wd, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=300, check=True).stdout
@@ -286,9 +286,17 @@ jobs:
                   raw = log.read_bytes()[-16 * 1024**2:]; text = raw.decode('utf-8-sig', 'replace')
                   s['log'] = dict(bytes=log.stat().st_size, sha256=digest(raw), end=text.count('GRAYBOX ' + route + ' good, code 0,'),
                                   words={w: text.lower().count(w) for w in ('exception', 'shader error', 'fatal error', 'failed to load', 'crash!!!')})
+                  stop=text.rfind('Input System module state changed to: Shutdown.')
+                  crash=text.rfind('Crash!!!')
+                  s['shutdown']=dict(inputStop=stop>=0,afterStop=crash>stop>=0,workerJobs='kGfxThreadingModeClientWorkerJobs' in text)
+                  base=re.search(r'UnityPlayer[.]dll:UnityPlayer[.]dll [(]([0-9A-Fa-f]+)[)]',text)
+                  pc=re.findall(r'(?m)^0x([0-9A-Fa-f]+) [(]UnityPlayer[)]',text)
+                  if base and 0<len(pc)<=64:
+                      offsets=[int(x,16)-int(base[1],16) for x in pc]
+                      if all(0<=x<2**32 for x in offsets): s['shutdown'].update(depth=len(pc),signature=digest(js(offsets)))
               return s
 
-          CONTRACT = {'firststeps': (68, 12, '824a94a42c328a46e5e44d2e71e9b9d237ca9b8d9f7c7ce3d58878d5e0db5550', ('a4dd9aa22a2cc20ea5fc61054e966b1e9f025688296cdcf68e2f7bb973b3aad1', 2)), 'homecoming': (98, 18, '198c779f3b4fb28d423544ebe0f32f254c1ce4e68e0467797ca04668c573d3f4', ('6ba71c9b05fda0b61583d443121316296d9f508c872744bf24fae9ff8fbc7517', 4))}
+          CONTRACT = {'firststeps': (68, 12, '824a94a42c328a46e5e44d2e71e9b9d237ca9b8d9f7c7ce3d58878d5e0db5550', ('a4dd9aa22a2cc20ea5fc61054e966b1e9f025688296cdcf68e2f7bb973b3aad1', 2)), 'clearing': (34, 10, '7c10657138a10197d32131879aeb12d632239161b2c0b20c7e1de03756a0b565', ('af9325f38836a74eb92791d0f424b60412580eb629a7cfb8a6db667d7e48258e', 34))}
           def inspect_walk(r, here, s, picture):
               need(s['state']=='PLAYED' and s['code']==0 and s['log']['end']==1)
               count, frames, names, tail = CONTRACT[r]
@@ -297,17 +305,28 @@ jobs:
                   need(not p.is_symlink() and p.is_file() and 0<p.stat().st_size<=8*1024**2)
                   return p.read_bytes().decode('utf-8-sig')
               d=json.loads(read('report.json'))
-              c=json.loads(read('clock.json'))
-              for obj in (d,c):
-                  need(obj['chain']==r and obj['state']=='good' and obj['seed']==0)
-              need(c['format']==1 and c['wall']>0 and c['journal']>0 and c['frames']>0)
+              need(d['chain']==r and d['state']=='good' and d['seed']==0)
+              if r=='clearing':
+                  need(not (here/'clock.json').exists() and 0<d['seconds']<=LIMIT and d['seconds']<=s['seconds']+1)
+              else:
+                  c=json.loads(read('clock.json'))
+                  for obj in (d,c):
+                      need(obj['chain']==r and obj['state']=='good' and obj['seed']==0)
+                  need(c['format']==1 and c['wall']>0 and c['journal']>0 and c['frames']>0)
               need(d['format']==2 and d['good'] is True and d['errors']==0 and d['why'] is None and d['shaders'] is True and d['unity']==UNITY and d['frames']>0)
               checks=d['checks']
               need(len(checks)==count and all(t['ok'] is True and t['what'] for t in checks))
               labels=[t['what'] for t in checks]
               need(digest(js(labels[-tail[1]:]))==tail[0])
-              notes=[json.loads(l).get('note','') for l in read('session.jsonl').splitlines()]
-              need([x for x in notes if x.startswith('ok ')]==['ok '+x for x in labels])
+              journals=['session-1.jsonl','session-2.jsonl','session.jsonl'] if r=='clearing' else ['session.jsonl']
+              need(sorted(p.name for p in here.glob('session*.jsonl'))==sorted(journals))
+              pos=0
+              for name,n in zip(journals,[22,3,9] if r=='clearing' else [count]):
+                  rows=[json.loads(l) for l in read(name).splitlines()]
+                  notes=[x.get('note','') for x in rows]
+                  need(not any(x.startswith('FAIL ') for x in notes))
+                  need([x for x in notes if x.startswith('ok ')]==['ok '+x for x in labels[pos:pos+n]])
+                  pos+=n
               pics=sorted(here.glob('*.png'))
               need(d['picturesAsked']==d['pictures']==len(pics)==frames)
               need(digest(js([p.name for p in pics]))==names)
@@ -361,7 +380,7 @@ jobs:
                   here = ROOT / ('out' if r in ROUTES else 'linked') / r
                   for f in sorted(here.iterdir()) if here.is_dir() else ():
                       if f.is_symlink() or not f.is_file() or f.stat().st_size > 8 * 1024**2: left += 1; continue
-                      if f.name in ('report.json', 'session.jsonl') or (r in LINK_ROUTES and f.name == 'clock.json'): files['results/' + r + '-' + f.name] = f.read_bytes()
+                      if f.name in ('report.json', 'session.jsonl') or (r in LINK_ROUTES and f.name == 'clock.json') or (r=='clearing' and f.name in ('session-1.jsonl','session-2.jsonl')): files['results/' + r + '-' + f.name] = f.read_bytes()
                       elif re.fullmatch(r + r'-[a-z-]{1,30}\.png', f.name): files['results/' + f.name] = f.read_bytes()
                       else: left += 1
                   log = ROOT / (r + '.txt')
