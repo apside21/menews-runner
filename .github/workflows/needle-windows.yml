@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      H: 2ec6c4a9fb61f2c4625d17f445a23a001e2a01dc3082349663925e2109e72016
+      H: 6ad7de19dbdf471efe296f511d2272642a69d7ac6d7e3eee85e5cc4127ac2725
     steps:
       - name: Private inputs
         env:
@@ -26,7 +26,7 @@ jobs:
           try:
               if get('')['private'] is not True:raise ValueError
               phase='HELPER_GET'
-              r=get('/git/blobs/4caf889f4dcf80019224106f6d64384f537b7529')
+              r=get('/git/blobs/001c6a4ae0ca2263b7289ddd1811dc724accf61b')
               phase='HELPER_BYTES'
               if r['encoding']!='base64':raise ValueError
               b=base64.b64decode(''.join(r['content'].split()),validate=True)
