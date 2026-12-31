@@ -4,7 +4,7 @@ name: needle-windows
 permissions: {}
 jobs:
   build:
-    if: github.repository == 'apside21/menews-runner' && github.ref == 'refs/heads/codex/links58-pair-stand'
+    if: github.repository == 'apside21/menews-runner' && github.ref == 'refs/heads/codex/silk62-stand'
     runs-on: ubuntu-latest
     timeout-minutes: 55
     outputs:
@@ -23,13 +23,13 @@ jobs:
           E = os.environ
           REPO = 'skyredregon/meplayable'
           URL = 'https://github.com/' + REPO + '.git'
-          SOURCE = '56b2b9d342d8228ed2d2e2fe7205520767a5706d'
-          FOLDER = 'coordination/llt/duet-links58/'
-          ZIP = 'RememberLinks58.zip'
+          SOURCE = '458d00503c1803aeaa21e2b93d16279a6b145a1f'
+          FOLDER = 'coordination/llt/duet-silk62/'
+          ZIP = 'RememberSilk62.zip'
           FILES = {  # name: bytes, sha256, git blob
-              ZIP: (3337035, '0f682c48f600d7c352f7fa00975bf1132bf317247bd1b3cd495ab82df62d025b', '96ac9336c601869811620335cd083d5afa99cb18'),
-              'SHA256SUMS': (10568, '3e0432cf4e5cb1c3337a2ed9003aefeb5ec58c9c95c6e1890b1e2d72bb846723', '78d46c889a34d703cb4b63819cc1e0779b95e9c3'),
-              'package.json': (13293, '483e03201dd309faf68128a5e0dbc85e16fcb960a629c9c407360a582a5355d7', '94b4cddf624bc72b68aeec6c7d4dc92df2304757'),
+              ZIP: (3337003, '5f6c8348326726a09cc22fe0d5ebc4a9384d0d58fc26b8b0f7f2964a62dc5d2c', '085f8ee25217f6482dceaf57aadcf7768c90fd94'),
+              'SHA256SUMS': (10568, '7b24711d844f53960a428221c6420ec2e546afeaa8dacb73fea556fd2f991dd6', '2d9547b76ae3cba20e3050be7ab61641a598fc51'),
+              'package.json': (13292, 'f2eeb09db22b367cd468004f07dd813f276e6218696383f433f77ce07216597e', 'a49f7a6b8ceea63ed6c2e90d6ff67c57e3875f63'),
               'judge.py': (23146, '379c3c44152ee63de14531764fbd3f2e80b6142dbdde6d8ae5e533d5c77a91c9', '37ccfe34f6a3bdabed3a44d8463ab3d18d2a000a'),
           }
           PIN = '4423ee75828dff56037d1d1cfdac6b68e3a6ba00'
@@ -102,7 +102,7 @@ jobs:
                           builder=PIN, target='StandaloneWindows64', method='GrayboxBuild.Windows', editor=UNITY, exe=(BUILT / EXE).relative_to('project').as_posix())
 
           def ref():
-              m = ident(); return 'refs/heads/codex/links58-pair-results-' + m['run'] + '-' + m['attempt']
+              m = ident(); return 'refs/heads/codex/silk62-results-' + m['run'] + '-' + m['attempt']
 
           def call(*args, wd=None, env=None, data=b''):
               return subprocess.run(args, input=data, cwd=wd, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=300, check=True).stdout
