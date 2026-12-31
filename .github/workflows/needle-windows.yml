@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      H: 2a4f878c0ba63c115a55391254eb3a0ba21e29a7550f01534e79ffd1a058d008
+      H: 9cf38ab918f5d8af35af3cef923696af8b58e192d511b7c869bc4c493d81ca6c
     steps:
       - name: Private inputs
         env:
@@ -22,12 +22,28 @@ jobs:
           import base64,json,hashlib,subprocess as s,os
           def get(k):
               return json.loads(s.check_output(['gh','api','repos/skyredregon/meplayable'+k],timeout=30))
-          if get('')['private'] is not True:raise SystemExit(1)
-          b=base64.b64decode(get('/git/blobs/9a2dbc82960b2e4db478e2a03c581ae9cf06fb3f')['content'])
-          if hashlib.sha256(b).hexdigest()!=os.environ['H']:raise SystemExit(1)
-          with open('v','xb') as f:f.write(b)
+          phase='HELPER_PRIVATE'
+          try:
+              if get('')['private'] is not True:raise ValueError
+              phase='HELPER_GET'
+              r=get('/git/blobs/e349168b5a12cb36e503429d17902471a5f970ef')
+              phase='HELPER_BYTES'
+              if r['encoding']!='base64':raise ValueError
+              b=base64.b64decode(''.join(r['content'].split()),validate=True)
+              if hashlib.sha256(b).hexdigest()!=os.environ['H']:raise ValueError
+              phase='HELPER_WRITE'
+              with open('v','xb') as f:f.write(b)
+          except BaseException:
+              print(phase,flush=True)
+              raise SystemExit(1)
           PY
-          python3 -I v stage >/dev/null 2>&1
+          if ! status=$(python3 -I v stage 2>/dev/null); then
+            case "$status" in
+              INPUT_IDENTITY|INPUT_TREE_GET|INPUT_TREE_SIZE|INPUT_TREE_PINS|INPUT_ZIP_META|INPUT_ZIP_GET|INPUT_ZIP_CHECK|INPUT_BLOBS|INPUT_WRITE) echo "$status" ;;
+              *) echo INPUT_DRIVER ;;
+            esac
+            exit 1
+          fi
       - name: Offline check
         run: |
           set -eu
