@@ -4,7 +4,7 @@ name: needle-windows
 permissions: {}
 jobs:
   build:
-    if: github.repository == 'apside21/menews-runner' && github.ref == 'refs/heads/codex/links58-pair-stand'
+    if: github.repository == 'apside21/menews-runner' && github.ref == 'refs/heads/codex/firstday59-stand'
     runs-on: ubuntu-latest
     timeout-minutes: 55
     outputs:
@@ -23,13 +23,15 @@ jobs:
           E = os.environ
           REPO = 'skyredregon/meplayable'
           URL = 'https://github.com/' + REPO + '.git'
-          SOURCE = '56b2b9d342d8228ed2d2e2fe7205520767a5706d'
-          FOLDER = 'coordination/llt/duet-links58/'
-          ZIP = 'RememberLinks58.zip'
+          SOURCE = 'e4792fc23ed0a4f25695d19c84cf386b122dbcce'
+          JUDGE_SOURCE = '56b2b9d342d8228ed2d2e2fe7205520767a5706d'
+          JUDGE_FOLDER = 'coordination/llt/duet-links58/'
+          FOLDER = 'coordination/llt/duet-firstday59/'
+          ZIP = 'RememberFirstday59.zip'
           FILES = {  # name: bytes, sha256, git blob
-              ZIP: (3337035, '0f682c48f600d7c352f7fa00975bf1132bf317247bd1b3cd495ab82df62d025b', '96ac9336c601869811620335cd083d5afa99cb18'),
-              'SHA256SUMS': (10568, '3e0432cf4e5cb1c3337a2ed9003aefeb5ec58c9c95c6e1890b1e2d72bb846723', '78d46c889a34d703cb4b63819cc1e0779b95e9c3'),
-              'package.json': (13293, '483e03201dd309faf68128a5e0dbc85e16fcb960a629c9c407360a582a5355d7', '94b4cddf624bc72b68aeec6c7d4dc92df2304757'),
+              ZIP: (3408263, '919185a47f34121ebca2e2a09c518dbbff10090dbf429c4701c80b3f3c984cf4', '52071898edd3a7fd2a1695644c3017388bf08215'),
+              'SHA256SUMS': (10938, '1f0489453906e07543020271e56063119efdd0285372b6937f4f199af1c0ee25', '7aceae4fe9f6a0d5318fc5c5725d376f4761ec42'),
+              'package.json': (13753, '7de5c7c07244dac08105feeb3ff5f4eb3d3c8d3861787f0f3a149e90883b0d8d', 'c200a13e1a8f9ad03c58f0bf297c0388c779543c'),
               'judge.py': (23146, '379c3c44152ee63de14531764fbd3f2e80b6142dbdde6d8ae5e533d5c77a91c9', '37ccfe34f6a3bdabed3a44d8463ab3d18d2a000a'),
           }
           PIN = '4423ee75828dff56037d1d1cfdac6b68e3a6ba00'
@@ -42,7 +44,7 @@ jobs:
           MAY = ('UnityCrashHandler64.exe', 'WinPixEventRuntime.dll')
           INSIDE = (DATA, 'MonoBleedingEdge/', 'D3D12/')
           ROUTES = ('roundabout', 'tearoom')
-          LINK_ROUTES = ('hedge', 'nohedge')
+          LINK_ROUTES = ('firststeps',)
           LIMIT, WAIT = 570, 600  # seconds: the program gives up by itself, then we end it
           PART, TOTAL = 40 * 1024**2, 160 * 1024**2
           phase = 'DRIVER'
@@ -85,10 +87,10 @@ jobs:
                   mark('SOURCE_LENGTH'); need(len(got[n]) == size)
                   mark('SOURCE_SHA256'); need(digest(got[n]) == sha)
                   mark('SOURCE_GIT_BLOB'); need(blob(got[n]) == b)
-              mark('SOURCE_STRUCTURE'); d = archive(got[ZIP], 8000000, 110)
+              mark('SOURCE_STRUCTURE'); d = archive(got[ZIP], 8000000, 114)
               need(all(n.startswith(('Assets/', 'Packages/', 'ProjectSettings/')) for n in d))
               mark('SOURCE_SUMS'); lines = got['SHA256SUMS'].decode().splitlines()
-              need(len(lines) == len(d) == 110 and set(lines) == {digest(b) + '  ' + n for n, b in d.items()})
+              need(len(lines) == len(d) == 114 and set(lines) == {digest(b) + '  ' + n for n, b in d.items()})
               mark('SOURCE_PACKAGE'); p = json.loads(got['package.json'])
               need((p['package'], p['bytes'], p['sha256'], p['gitBlob'], p['unity']) == (ZIP, *FILES[ZIP], UNITY))
               need(p['files'] == {n: dict(bytes=len(b), gitBlob=blob(b)) for n, b in d.items()})
@@ -98,11 +100,11 @@ jobs:
               r, a = E['GITHUB_RUN_ID'], E['GITHUB_RUN_ATTEMPT']
               need(all(re.fullmatch('[1-9][0-9]{0,19}', v) for v in (r, a)))
               need(re.fullmatch('[0-9a-f]{40}', E['GITHUB_SHA']))
-              return dict(run=r, attempt=a, workflow=E['GITHUB_SHA'], source=SOURCE, folder=FOLDER, files={n: list(v) for n, v in FILES.items()},
+              return dict(run=r, attempt=a, workflow=E['GITHUB_SHA'], source=SOURCE, folder=FOLDER, judgeSource=JUDGE_SOURCE, judgeFolder=JUDGE_FOLDER, files={n: list(v) for n, v in FILES.items()},
                           builder=PIN, target='StandaloneWindows64', method='GrayboxBuild.Windows', editor=UNITY, exe=(BUILT / EXE).relative_to('project').as_posix())
 
           def ref():
-              m = ident(); return 'refs/heads/codex/links58-pair-results-' + m['run'] + '-' + m['attempt']
+              m = ident(); return 'refs/heads/codex/firstday59-results-' + m['run'] + '-' + m['attempt']
 
           def call(*args, wd=None, env=None, data=b''):
               return subprocess.run(args, input=data, cwd=wd, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=300, check=True).stdout
@@ -141,10 +143,13 @@ jobs:
               private()
               commit = git_json('COMMIT', '/commits/' + SOURCE, 1048576)
               mark('GH_COMMIT_PIN'); need(commit['sha'] == SOURCE)
+              judge_commit = git_json('COMMIT', '/commits/' + JUDGE_SOURCE, 1048576)
+              mark('GH_JUDGE_COMMIT_PIN'); need(judge_commit['sha'] == JUDGE_SOURCE)
               got = {}
               for n, (size, _, b) in FILES.items():
                   mark('GH_COMMIT_PATH')
-                  hit = [f for f in commit['files'] if f['filename'] == FOLDER + n]
+                  owner, folder = (judge_commit, JUDGE_FOLDER) if n == 'judge.py' else (commit, FOLDER)
+                  hit = [f for f in owner['files'] if f['filename'] == folder + n]
                   need(len(hit) == 1 and hit[0]['status'] in ('added', 'modified') and hit[0]['sha'] == b)
                   o = git_json('BLOB', '/git/blobs/' + b, 4700000 if n == ZIP else 4194304)
                   mark('GH_BLOB_PIN'); need(o['sha'] == b and o['size'] == size)
@@ -283,7 +288,7 @@ jobs:
 
           def play():
               need(not E.get('GH_TOKEN'))
-              receipt = ROOT / 'receipt'; status = dict(routes={r: dict(state='NOT_STARTED') for r in ROUTES + LINK_ROUTES}, judge='NOT_ASKED', links='PAIR_DIAGNOSTIC_ONLY')
+              receipt = ROOT / 'receipt'; status = dict(routes={r: dict(state='NOT_STARTED') for r in ROUTES + LINK_ROUTES}, judge='NOT_ASKED', links='FIRSTSTEPS_DIAGNOSTIC_ONLY')
               def write(): (receipt / 'status.json').write_bytes(js(status))
               write()
               game = ROOT / 'game'; out = ROOT / 'out'; out.mkdir(); since = time.time()
@@ -291,7 +296,7 @@ jobs:
               for n, b in unpack((ROOT / 'player.zip').read_bytes()).items():
                   p = game / n; p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(b)
               linked = ROOT / 'linked'; linked.mkdir()
-              mark('PLAY_LINK_PAIR')
+              mark('PLAY_FIRSTSTEPS')
               for r in LINK_ROUTES: status['routes'][r] = run(r, game, linked); write()
               mark('PLAY_ROUTES')
               for r in ROUTES: status['routes'][r] = run(r, game, out); write()
@@ -336,7 +341,7 @@ jobs:
                       mark('ROUTE_' + r.upper() + '_' + state); need(False)
               mark('JUDGE'); need(status['judge'] in ('NOT_ASKED', 'NO_VERDICT', 'REFUSED', 'ACCEPTED'))
               mark('JUDGE_' + status['judge']); need(status['judge'] == 'ACCEPTED')
-              mark('LINK_PAIR_DIAGNOSTIC_ONLY'); need(status['links'] == 'PAIR_DIAGNOSTIC_ONLY')
+              mark('FIRSTSTEPS_DIAGNOSTIC_ONLY'); need(status['links'] == 'FIRSTSTEPS_DIAGNOSTIC_ONLY')
 
           def main(task):
               try:
