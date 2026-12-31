@@ -4,7 +4,7 @@ name: needle-windows
 permissions: {}
 jobs:
   build:
-    if: github.repository == 'apside21/menews-runner' && github.ref == 'refs/heads/codex/commonwood58-stand'
+    if: github.repository == 'apside21/menews-runner' && github.ref == 'refs/heads/codex/links58-pair-stand'
     runs-on: ubuntu-latest
     timeout-minutes: 55
     outputs:
@@ -23,13 +23,13 @@ jobs:
           E = os.environ
           REPO = 'skyredregon/meplayable'
           URL = 'https://github.com/' + REPO + '.git'
-          SOURCE = '44ad3b694a80c211af8a8c3c486c1655849bdb34'
-          FOLDER = 'coordination/llt/duet-commonwood58/'
-          ZIP = 'RememberGraybox58.zip'
+          SOURCE = '56b2b9d342d8228ed2d2e2fe7205520767a5706d'
+          FOLDER = 'coordination/llt/duet-links58/'
+          ZIP = 'RememberLinks58.zip'
           FILES = {  # name: bytes, sha256, git blob
-              ZIP: (4172273, 'bcb86ceea3e1d4e0d60f3841a893d495fed1d5998aa23c299efc73b2f732d54f', '1b7b260c19a8d95f835d3a31efe2d9bbe3ae27dd'),
-              'SHA256SUMS': (9765, '30e3767036a9887dc13f1948fb8c639e8c92a0e3b65ac3eadde9e8d6d6c0cd57', 'dd5660e2e92f24450ac5ef520df21de354912a38'),
-              'package.json': (12299, '2a5ceda478b3115ba04124d88bbabeaed16ee864b2a99981964c3be3f50546bb', 'e597092af37982cef9d2ab65d0328c4cdfa4627c'),
+              ZIP: (3337035, '0f682c48f600d7c352f7fa00975bf1132bf317247bd1b3cd495ab82df62d025b', '96ac9336c601869811620335cd083d5afa99cb18'),
+              'SHA256SUMS': (10568, '3e0432cf4e5cb1c3337a2ed9003aefeb5ec58c9c95c6e1890b1e2d72bb846723', '78d46c889a34d703cb4b63819cc1e0779b95e9c3'),
+              'package.json': (13293, '483e03201dd309faf68128a5e0dbc85e16fcb960a629c9c407360a582a5355d7', '94b4cddf624bc72b68aeec6c7d4dc92df2304757'),
               'judge.py': (23146, '379c3c44152ee63de14531764fbd3f2e80b6142dbdde6d8ae5e533d5c77a91c9', '37ccfe34f6a3bdabed3a44d8463ab3d18d2a000a'),
           }
           PIN = '4423ee75828dff56037d1d1cfdac6b68e3a6ba00'
@@ -42,6 +42,7 @@ jobs:
           MAY = ('UnityCrashHandler64.exe', 'WinPixEventRuntime.dll')
           INSIDE = (DATA, 'MonoBleedingEdge/', 'D3D12/')
           ROUTES = ('roundabout', 'tearoom')
+          LINK_ROUTES = ('hedge', 'nohedge')
           LIMIT, WAIT = 570, 600  # seconds: the program gives up by itself, then we end it
           PART, TOTAL = 40 * 1024**2, 160 * 1024**2
           phase = 'DRIVER'
@@ -84,10 +85,10 @@ jobs:
                   mark('SOURCE_LENGTH'); need(len(got[n]) == size)
                   mark('SOURCE_SHA256'); need(digest(got[n]) == sha)
                   mark('SOURCE_GIT_BLOB'); need(blob(got[n]) == b)
-              mark('SOURCE_STRUCTURE'); d = archive(got[ZIP], 8000000, 101)
+              mark('SOURCE_STRUCTURE'); d = archive(got[ZIP], 8000000, 110)
               need(all(n.startswith(('Assets/', 'Packages/', 'ProjectSettings/')) for n in d))
               mark('SOURCE_SUMS'); lines = got['SHA256SUMS'].decode().splitlines()
-              need(len(lines) == len(d) == 101 and set(lines) == {digest(b) + '  ' + n for n, b in d.items()})
+              need(len(lines) == len(d) == 110 and set(lines) == {digest(b) + '  ' + n for n, b in d.items()})
               mark('SOURCE_PACKAGE'); p = json.loads(got['package.json'])
               need((p['package'], p['bytes'], p['sha256'], p['gitBlob'], p['unity']) == (ZIP, *FILES[ZIP], UNITY))
               need(p['files'] == {n: dict(bytes=len(b), gitBlob=blob(b)) for n, b in d.items()})
@@ -101,7 +102,7 @@ jobs:
                           builder=PIN, target='StandaloneWindows64', method='GrayboxBuild.Windows', editor=UNITY, exe=(BUILT / EXE).relative_to('project').as_posix())
 
           def ref():
-              m = ident(); return 'refs/heads/codex/commonwood58-results-' + m['run'] + '-' + m['attempt']
+              m = ident(); return 'refs/heads/codex/links58-pair-results-' + m['run'] + '-' + m['attempt']
 
           def call(*args, wd=None, env=None, data=b''):
               return subprocess.run(args, input=data, cwd=wd, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=300, check=True).stdout
@@ -145,7 +146,7 @@ jobs:
                   mark('GH_COMMIT_PATH')
                   hit = [f for f in commit['files'] if f['filename'] == FOLDER + n]
                   need(len(hit) == 1 and hit[0]['status'] in ('added', 'modified') and hit[0]['sha'] == b)
-                  o = git_json('BLOB', '/git/blobs/' + b, 5800000 if n == ZIP else 4194304)
+                  o = git_json('BLOB', '/git/blobs/' + b, 4700000 if n == ZIP else 4194304)
                   mark('GH_BLOB_PIN'); need(o['sha'] == b and o['size'] == size)
                   mark('GH_BLOB_BASE64'); need(o['encoding'] == 'base64' and isinstance(o['content'], str))
                   got[n] = base64.b64decode(o['content'].replace('\n', '').replace('\r', ''), validate=True)
@@ -282,13 +283,16 @@ jobs:
 
           def play():
               need(not E.get('GH_TOKEN'))
-              receipt = ROOT / 'receipt'; status = dict(routes={r: dict(state='NOT_STARTED') for r in ROUTES}, judge='NOT_ASKED')
+              receipt = ROOT / 'receipt'; status = dict(routes={r: dict(state='NOT_STARTED') for r in ROUTES + LINK_ROUTES}, judge='NOT_ASKED', links='PAIR_DIAGNOSTIC_ONLY')
               def write(): (receipt / 'status.json').write_bytes(js(status))
               write()
               game = ROOT / 'game'; out = ROOT / 'out'; out.mkdir(); since = time.time()
               mark('PLAY_UNPACK')
               for n, b in unpack((ROOT / 'player.zip').read_bytes()).items():
                   p = game / n; p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(b)
+              linked = ROOT / 'linked'; linked.mkdir()
+              mark('PLAY_LINK_PAIR')
+              for r in LINK_ROUTES: status['routes'][r] = run(r, game, linked); write()
               mark('PLAY_ROUTES')
               for r in ROUTES: status['routes'][r] = run(r, game, out); write()
               mark('PLAY_JUDGE'); verdict = ROOT / 'verdict.json'; status['judge'] = 'NO_VERDICT'; write()
@@ -304,8 +308,8 @@ jobs:
               for n in ('status.json', 'verdict.json'):
                   if (receipt / n).is_file(): files['results/' + n] = (receipt / n).read_bytes()
               status = json.loads(files['results/status.json'])
-              for r in ROUTES:
-                  here = ROOT / 'out' / r
+              for r in ROUTES + LINK_ROUTES:
+                  here = ROOT / ('out' if r in ROUTES else 'linked') / r
                   for f in sorted(here.iterdir()) if here.is_dir() else ():
                       if f.is_symlink() or not f.is_file() or f.stat().st_size > 8 * 1024**2: left += 1; continue
                       if f.name in ('report.json', 'session.jsonl'): files['results/' + r + '-' + f.name] = f.read_bytes()
@@ -325,13 +329,14 @@ jobs:
                   pull(g, h); mark('GIT_READBACK')
                   for n, b in files.items(): need(g('cat-file', 'blob', h + ':' + n) == b)
               print(h)
-              for r in ROUTES:
+              for r in ROUTES + LINK_ROUTES:
                   state = status['routes'][r]['state']
                   if state != 'PLAYED':
                       mark('ROUTE'); need(state in ('NOT_STARTED', 'START', 'FAILED', 'BROKEN', 'LATE', 'TIMEOUT', 'CRASHED'))
                       mark('ROUTE_' + r.upper() + '_' + state); need(False)
               mark('JUDGE'); need(status['judge'] in ('NOT_ASKED', 'NO_VERDICT', 'REFUSED', 'ACCEPTED'))
               mark('JUDGE_' + status['judge']); need(status['judge'] == 'ACCEPTED')
+              mark('LINK_PAIR_DIAGNOSTIC_ONLY'); need(status['links'] == 'PAIR_DIAGNOSTIC_ONLY')
 
           def main(task):
               try:
