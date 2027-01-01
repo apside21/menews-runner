@@ -5,11 +5,11 @@ name: needle-windows
       old_ref:
         required: true
         type: string
-        description: Baseline source branch
+        description: Nature trial source branch (baseline provenance)
       old_sha:
         required: true
         type: string
-        description: Baseline exact commit
+        description: Exact baseline provenance commit
       new_ref:
         required: true
         type: string
@@ -21,7 +21,7 @@ name: needle-windows
       scenario:
         required: true
         type: choice
-        options: [paired-film]
+        options: [nature-film]
         description: Validation scenario
 permissions: {}
 concurrency:
@@ -34,7 +34,7 @@ env:
   NEW_SHA: ${{ inputs.new_sha }}
 jobs:
   build:
-    if: github.repository == 'apside21/menews-runner' && github.ref == 'refs/heads/codex/llt-private-film' && inputs.scenario == 'paired-film'
+    if: github.repository == 'apside21/menews-runner' && github.ref == 'refs/heads/codex/llt-nature-film' && inputs.scenario == 'nature-film'
     runs-on: ubuntu-latest
     timeout-minutes: 115
     steps:
@@ -44,18 +44,18 @@ jobs:
           TASK: stage
           GH_TOKEN: ${{ secrets.MENEWS_PAT }}
         run: &driver |
-          """Manual paired Unity validation. Public log contains phase names only; no source, logs, builds, or game results."""
+          """Manual isolated nature Unity validation. Public log contains phase names only; no source, logs, builds, or game results."""
           import base64, contextlib, hashlib, io, json, os, re, shutil, stat, subprocess, sys, tempfile, time, zipfile
           from pathlib import Path
           E = os.environ
-          ROOT = Path(E["RUNNER_TEMP"]) / "paired-unity"
+          ROOT = Path(E["RUNNER_TEMP"]) / "nature-unity"
           REPO = "skyredregon/meplayable"
           URL = "https://github.com/" + REPO + ".git"
           PIN = "4423ee75828dff56037d1d1cfdac6b68e3a6ba00"
           VERSION = "6000.0.80f1"
           PART = 32 * 1024**2
           LIMIT = 512 * 1024**2
-          NAMES = ("old", "new")
+          NAMES = ("new",)
           PHASE = "START"
 
           def mark(s):
@@ -72,13 +72,14 @@ jobs:
                                     timeout=timeout, check=True).stdout
           def ident():
               need(E["GITHUB_REPOSITORY"] == "apside21/menews-runner")
-              need(E["GITHUB_REF"] == "refs/heads/codex/llt-private-film")
+              need(E["GITHUB_REF"] == "refs/heads/codex/llt-nature-film")
               need(E["GITHUB_EVENT_NAME"] == "workflow_dispatch" and E.get("RUNNER_DEBUG") != "1")
               need(all(re.fullmatch(r"[0-9a-f]{40}", E[k]) for k in ("GITHUB_SHA","OLD_SHA","NEW_SHA")))
               need(all(re.fullmatch(r"(?:claude|codex)/[A-Za-z0-9_.-]{1,100}", E[k]) and ".." not in E[k] for k in ("OLD_REF","NEW_REF")))
+              need(E["NEW_REF"]=="codex/llt-asset-trial" and E["OLD_SHA"]=="ba948c9b3bf1061895583f30251be72ec71f2d75" and E["OLD_REF"]=="codex/llt-asset-trial")
               need(all(re.fullmatch(r"[1-9][0-9]{0,19}", E[k]) for k in ("GITHUB_RUN_ID","GITHUB_RUN_ATTEMPT")))
               return {k:E[k] for k in ("GITHUB_SHA","GITHUB_RUN_ID","GITHUB_RUN_ATTEMPT","OLD_REF","OLD_SHA","NEW_REF","NEW_SHA")}
-          def branch(): return "refs/heads/codex/llt-film-result-" + E["GITHUB_RUN_ID"] + "-" + E["GITHUB_RUN_ATTEMPT"]
+          def branch(): return "refs/heads/codex/llt-nature-result-" + E["GITHUB_RUN_ID"] + "-" + E["GITHUB_RUN_ATTEMPT"]
           def private():
               need(bool(E.get("GH_TOKEN")))
               m=json.loads(run(["gh","api","--hostname","github.com","repos/"+REPO]))
@@ -112,7 +113,7 @@ jobs:
                   o=g("hash-object","-w","--stdin",data=b).decode().strip()
                   g("update-index","--add","--cacheinfo","100644",o,n)
               tree=g("write-tree").decode().strip()
-              h=g("commit-tree",tree,*(["-p",parent] if parent else []),"-m","[CF-Pages-Skip] [skip ci] private paired validation").decode().strip()
+              h=g("commit-tree",tree,*(["-p",parent] if parent else []),"-m","[CF-Pages-Skip] [skip ci] private nature validation").decode().strip()
               private(); need(head(g)==parent)
               g("push","-q","--no-follow-tags",URL,h+":"+branch())
               private();pull(g,h)
@@ -150,27 +151,43 @@ jobs:
               need(not (workspace/".git").exists())
               run(["git","init","-q"],workspace)
               run(["git","-c","user.name=Validation","-c","user.email=validation@invalid.local","commit","--allow-empty","-qm","validation"],workspace)
-              for name,ref,sha in (("old",E["OLD_REF"],E["OLD_SHA"]),("new",E["NEW_REF"],E["NEW_SHA"])):
-                  mark("SOURCE_"+name.upper())
-                  with git_context() as g:
-                      need(g("ls-remote","--refs",URL,"refs/heads/"+ref).decode().strip().split()==[sha,"refs/heads/"+ref])
-                      p=ROOT/("source-"+name)
-                      g("clone","-q","--depth=1","--filter=blob:none","--sparse","--branch",ref,URL,str(p))
-                      need(g("rev-parse","HEAD",cwd=p).decode().strip()==sha)
-                      g("sparse-checkout","set","unity/needle",cwd=p)
-                      need(not g("status","--porcelain",cwd=p).strip())
-                      proj=p/"unity/needle"
-                      need((proj/"ProjectSettings/ProjectVersion.txt").is_file() and ("m_EditorVersion: "+VERSION) in (proj/"ProjectSettings/ProjectVersion.txt").read_text())
-                      need((proj/"Assets/Editor/Build.cs").is_file())
-                      need(not any(q.is_symlink() for q in proj.rglob("*")))
-                      shutil.copytree(proj,workspace/name)
-                      if name=="new":
-                          script=proj/"Checks/film/film.ps1";need(script.is_file())
-                          (ROOT/"film.ps1").write_bytes(script.read_bytes())
-                      shutil.rmtree(p)
-              need((workspace/"old/Assets/Game/PlayFilm.cs").read_bytes()==(workspace/"new/Assets/Game/PlayFilm.cs").read_bytes())
+              mark("SOURCE_CHECK")
+              with git_context() as g:
+                  ref=E["NEW_REF"];sha=E["NEW_SHA"]
+                  need(g("ls-remote","--refs",URL,"refs/heads/"+ref).decode().strip().split()==[sha,"refs/heads/"+ref])
+                  p=ROOT/"source-new"
+                  g("clone","-q","--depth=1","--filter=blob:none","--sparse","--branch",ref,URL,str(p))
+                  need(g("rev-parse","HEAD",cwd=p).decode().strip()==sha)
+                  g("sparse-checkout","set","unity/needle",cwd=p)
+                  need(not g("status","--porcelain",cwd=p).strip())
+                  proj=p/"unity/needle"
+                  need((proj/"ProjectSettings/ProjectVersion.txt").is_file() and ("m_EditorVersion: "+VERSION) in (proj/"ProjectSettings/ProjectVersion.txt").read_text())
+                  need(not any(q.is_symlink() for q in proj.rglob("*")))
+                  shutil.copytree(proj,ROOT/"source")
+                  shutil.rmtree(p)
+          def prepare():
+              mark("OVERLAY_CHECK")
+              source=ROOT/"source"; checkdir=source/"Checks/NatureTrial"
+              env={k:E[k] for k in ("PATH","HOME","USER","LANG","LC_ALL","TMPDIR") if k in E}
+              manifest=(checkdir/"SHA256SUMS").read_text().splitlines()
+              need(len(manifest)==13)
+              for row in manifest:
+                  h,n=row.split("  ",1);need(re.fullmatch("[0-9a-f]{64}",h) and re.fullmatch("[a-zA-Z0-9_.-]+",n))
+                  need(digest((checkdir/n).read_bytes())==h)
+              with (ROOT/"prepare.log").open("wb") as log:
+                  run([sys.executable,"-B","test.py","../.."],checkdir,env,stdout=log)
+                  dest=Path(E["GITHUB_WORKSPACE"])/"new"
+                  run([sys.executable,"-B","trial.py","../..",dest],checkdir,env,stdout=log)
+              need((dest/"TRIAL.sha256").read_bytes()==(checkdir/"EXPECTED.sha256").read_bytes())
+              for row in (dest/"TRIAL.sha256").read_text().splitlines():
+                  h,n=row.split("  ",1);need(re.fullmatch("Assets/[a-zA-Z0-9_./-]+",n) and ".." not in n)
+                  need(digest((dest/n).read_bytes())==h)
+              tools=ROOT/"nature-tools";tools.mkdir()
+              for n in ("film.py","trial.py","verify.py","reference.jpg"):
+                  shutil.copyfile(checkdir/n,tools/n)
           def build():
               need(not E.get("GH_TOKEN"))
+              prepare()
               mark("BUILDER_FETCH")
               action=ROOT/"builder";action.mkdir()
               run(["git","init","-q"],action)
@@ -206,8 +223,10 @@ jobs:
               for name in NAMES:
                   mark("PACK_"+name.upper());b=pack(Path(E["GITHUB_WORKSPACE"])/name/"Build/windows")
                   x,m=split_items("transfer",name,b);items.update(x);meta["players"][name]=m
-              script=(ROOT/"film.ps1").read_bytes();need(0<len(script)<100000)
-              items["transfer/film.ps1"]=script;meta["script"]=digest(script)
+              meta["tools"]={}
+              for n in ("film.py","trial.py","verify.py","reference.jpg"):
+                  b=(ROOT/"nature-tools"/n).read_bytes();need(0<len(b)<PART)
+                  items["transfer/"+n]=b;meta["tools"][n]=digest(b)
               items["transfer/manifest.json"]=j(meta)
               mark("PRIVATE_TRANSFER")
               with git_context() as g: push(g,items)
@@ -217,8 +236,11 @@ jobs:
                   h=head(g);pull(g,h)
                   meta=json.loads(g("cat-file","blob",h+":transfer/manifest.json"))
                   need(meta["identity"]==ident() and meta["version"]==VERSION and meta["builder"]==PIN)
-                  script=g("cat-file","blob",h+":transfer/film.ps1");need(digest(script)==meta["script"])
-                  (ROOT/"film.ps1").write_bytes(script)
+                  tools=ROOT/"nature-tools";tools.mkdir()
+                  need(set(meta["tools"])=={"film.py","trial.py","verify.py","reference.jpg"})
+                  for n,hsh in meta["tools"].items():
+                      b=g("cat-file","blob",h+":transfer/"+n);need(0<len(b)<PART and digest(b)==hsh)
+                      (tools/n).write_bytes(b)
                   for name in NAMES:
                       mark("VERIFY_"+name.upper());unpack(read_parts(g,h,"transfer",name,meta["players"][name]),ROOT/name)
                   (ROOT/"receipt.json").write_bytes(j({"transfer":h,"manifest":meta}))
@@ -240,43 +262,53 @@ jobs:
                       (target/exe).write_bytes(z.read(found[0]))
               E["PATH"]=str(target)+os.pathsep+E["PATH"]
               need(shutil.which("ffmpeg") and shutil.which("ffprobe"))
+          def prefs():
+              p=subprocess.run(["reg","query",r"HKCU\Software\MePlayable\Little Lost Things","/s"],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=30)
+              need(p.returncode in (0,1))
+              return (p.returncode,p.stdout)
           def play():
               need(not E.get("GH_TOKEN"))
-              ffmpeg_tools();need(shutil.which("pwsh"))
-              # GitHub-hosted disposable machine: never read or touch a real park.
+              ffmpeg_tools()
               saves=Path(E["USERPROFILE"])/"AppData/LocalLow/MePlayable/Little Lost Things"
-              need(not saves.exists())
-              out=ROOT/"film"
-              mark("PLAY_COMPARE")
+              need(not saves.exists()); before=prefs()
+              out=ROOT/"take"; tools=ROOT/"nature-tools"; env=childenv()
               status={"phase":"play","success":False,"error":None}
               try:
+                  mark("NATURE_COMPARE")
                   with (ROOT/"comparison.log").open("wb") as log:
-                      run(["pwsh","-NoProfile","-File",ROOT/"film.ps1","-Old",ROOT/"old/LittleLostThings.exe","-New",ROOT/"new/LittleLostThings.exe","-Out",out],ROOT,childenv(),timeout=6900,stdout=log)
-                  for name in NAMES:
-                      png=sorted((out/name).glob("f-*.png"))
-                      need([p.name for p in png]==[f"f-{i:04}.png" for i in range(780)] and all(p.stat().st_size>100 for p in png))
-                      need(len({digest(p.read_bytes()) for p in png})>=390)
-                  for i in (1,2):
-                      p=out/f"film-{i}.mp4"
-                      d=json.loads(run(["ffprobe","-v","error","-count_frames","-show_entries","stream=width,height,avg_frame_rate,nb_read_frames,duration","-of","json",p],env=childenv()))
-                      v=d["streams"][0];need(v["width"]==1280 and v["height"]==720 and v["avg_frame_rate"]=="30/1" and int(v["nb_read_frames"])==780 and abs(float(v["duration"])-26)<0.05)
-                  need(not saves.exists() or not any(saves.rglob("*")))
+                      # Isolated runner dependency, no credentials passed.
+                      check=subprocess.run([sys.executable,"-c","import PIL"],env=env,stdout=log,stderr=log,timeout=30)
+                      if check.returncode:
+                          target=ROOT/"pillow"
+                          run([sys.executable,"-m","pip","install","--disable-pip-version-check","--no-input","--only-binary=:all:","--no-deps","--target",target,"Pillow==12.0.0"],tools,env,timeout=180,stdout=log)
+                          # The author runner strips Python env before launching the executable.
+                          env["PYTHONPATH"]=str(target)
+                      run([sys.executable,"-B","film.py","run",ROOT/"new/LittleLostThings.exe",out],tools,env,timeout=3660,stdout=log)
+                      log.flush()
+                      player=(out/"player.log").read_text(errors="replace")
+                      need(not re.search(r"(?im)^\s*(?:[A-Za-z.]*Exception:|Shader error|(?:Error|Exception)\s*[:(])",player))
+                      need(not saves.exists() and prefs()==before)
+                      run([sys.executable,"-B","film.py","finish",out],tools,env,timeout=1800,stdout=log)
+                  need((out/"shots/film.json").is_file() and (out/"blind/1.mp4").is_file() and (out/"blind/2.mp4").is_file())
                   status["success"]=True
               except Exception as ex:
                   status["error"]=type(ex).__name__
-                  if isinstance(ex, subprocess.TimeoutExpired):
+                  if isinstance(ex,subprocess.TimeoutExpired):
                       subprocess.run(["taskkill","/F","/T","/IM","LittleLostThings.exe"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=30)
               (ROOT/"play.json").write_bytes(j(status))
               need(status["success"])
           def finish():
               receipt=json.loads((ROOT/"receipt.json").read_bytes());need(receipt["manifest"]["identity"]==ident())
-              files={}; meta={"identity":ident(),"transfer":receipt["transfer"],"results":{}}
-              out=ROOT/"film"
-              # Only generated diagnostic evidence. Do not copy settings, saves, raw source, or build action logs.
-              selections={"comparison.log":ROOT/"comparison.log","play.json":ROOT/"play.json","old.log":out/"old.log","new.log":out/"new.log","old.csv":out/"old/play.csv","new.csv":out/"new/play.csv","film-1.mp4":out/"film-1.mp4","film-2.mp4":out/"film-2.mp4","order.txt":out/"key-not-for-the-reviewer.txt"}
+              files={};meta={"identity":ident(),"transfer":receipt["transfer"],"results":{}}
+              out=ROOT/"take"; blind=out/"blind"; shots=out/"shots"
+              selections={"comparison.log":ROOT/"comparison.log","play.json":ROOT/"play.json",
+                          "player.log":out/"player.log","exit.txt":out/"exit.txt","frames.txt":shots/"frames.txt","film.json":shots/"film.json",
+                          "film-1.mp4":blind/"1.mp4","film-2.mp4":blind/"2.mp4","still-1.png":blind/"1.png","still-2.png":blind/"2.png","reference.jpg":blind/"reference.jpg"}
               for name,p in selections.items():
                   if not p.is_file() or p.is_symlink():continue
-                  b=p.read_bytes();need(0<len(b)<=LIMIT)
+                  b=p.read_bytes()
+                  if not b:continue
+                  need(len(b)<=LIMIT)
                   x,m=split_items("results",name,b);files.update(x);meta["results"][name]=m
               files["results/manifest.json"]=j(meta)
               mark("PRIVATE_RESULT")
