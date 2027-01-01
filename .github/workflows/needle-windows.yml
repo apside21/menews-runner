@@ -75,6 +75,8 @@ jobs:
               need(E["GITHUB_REF"] == "refs/heads/codex/llt-private-film")
               need(E["GITHUB_EVENT_NAME"] == "workflow_dispatch" and E.get("RUNNER_DEBUG") != "1")
               need(all(re.fullmatch(r"[0-9a-f]{40}", E[k]) for k in ("GITHUB_SHA","OLD_SHA","NEW_SHA")))
+              need(E["OLD_REF"]=="claude/rake-film-baseline-34" and E["OLD_SHA"]=="30e1f14dd8aa5d1be3f88b42be69aef78ebd0205")
+              need(E["NEW_REF"]=="claude/peaceful-gauss-8zc456" and E["NEW_SHA"]=="da23d915b83543f95deee3e8e5986c2a14f2d588")
               need(all(re.fullmatch(r"(?:claude|codex)/[A-Za-z0-9_.-]{1,100}", E[k]) and ".." not in E[k] for k in ("OLD_REF","NEW_REF")))
               need(all(re.fullmatch(r"[1-9][0-9]{0,19}", E[k]) for k in ("GITHUB_RUN_ID","GITHUB_RUN_ATTEMPT")))
               return {k:E[k] for k in ("GITHUB_SHA","GITHUB_RUN_ID","GITHUB_RUN_ATTEMPT","OLD_REF","OLD_SHA","NEW_REF","NEW_SHA")}
@@ -150,6 +152,33 @@ jobs:
                       with z.open(x) as f,p.open("xb") as o: shutil.copyfileobj(f,o)
               for n in ("LittleLostThings.exe","UnityPlayer.dll","LittleLostThings_Data/Managed/Assembly-CSharp.dll"):
                   need((directory/n).is_file() and (directory/n).stat().st_size>0)
+          # Validate native engine setting names before trusting the candidate's exact-case allowlist.
+          # Do not print source, DLL hashes, registry names or other private proof to the public log.
+          ENGINE_KEYS=(("unity_connect.installation_id",932087899),("unity_connect.mega_session_id",1802243016),("unity_connect.session_id",4145606137))
+          FILM_HASH="0cb32c0a1b703b00a4e4f798c180c6343f14af33cdaea82b2594b1f3645e6488"
+          def engine_hash(name):
+              h=5381
+              for c in name.encode("ascii"): h=((h*33)&0xffffffff)^c
+              return h
+          def source_native_absent(proj):
+              for part in ("Assets","Packages","ProjectSettings"):
+                  for f in (proj/part).rglob("*"):
+                      if f.is_file():
+                          b=f.read_bytes().replace(b"\0",b"").lower()
+                          need(all(name.encode("ascii") not in b for name,_ in ENGINE_KEYS))
+          def native_proof(directory):
+              b=(directory/"UnityPlayer.dll").read_bytes()
+              need(b[:2]==b"MZ")
+              found={}
+              for name,h in ENGINE_KEYS:
+                  need(engine_hash(name)==h)
+                  offsets=[]
+                  for token in (name.encode("ascii")+b"\0",name.encode("utf-16le")+b"\0\0"):
+                      k=b.find(token)
+                      if k>=0: offsets.append(k)
+                  need(offsets)
+                  found[name]={"hash":h,"offsets":offsets}
+              return {"sha256":digest(b),"bytes":len(b),"names":found}
           def stage():
               need(not ROOT.exists());ROOT.mkdir()
               workspace=Path(E["GITHUB_WORKSPACE"])
@@ -169,9 +198,11 @@ jobs:
                       need((proj/"ProjectSettings/ProjectVersion.txt").is_file() and ("m_EditorVersion: "+VERSION) in (proj/"ProjectSettings/ProjectVersion.txt").read_text())
                       need((proj/"Assets/Editor/Build.cs").is_file())
                       need(not any(q.is_symlink() for q in proj.rglob("*")))
+                      source_native_absent(proj)
                       shutil.copytree(proj,workspace/name)
                       if name=="new":
                           script=proj/"Checks/film/film.ps1";need(script.is_file())
+                          need(digest(script.read_bytes())==FILM_HASH)
                           (ROOT/"film.ps1").write_bytes(script.read_bytes())
                       shutil.rmtree(p)
               need((workspace/"old/Assets/Game/PlayFilm.cs").read_bytes()==(workspace/"new/Assets/Game/PlayFilm.cs").read_bytes())
@@ -211,6 +242,10 @@ jobs:
               b=b"".join(chunks);need(len(b)==meta["bytes"] and digest(b)==meta["sha256"]);return b
           def send():
               items={};meta={"identity":ident(),"version":VERSION,"builder":PIN,"players":{}}
+              mark("NATIVE_CHECK")
+              proof={name:native_proof(Path(E["GITHUB_WORKSPACE"])/name/"Build/film") for name in NAMES}
+              need(proof["old"]==proof["new"])
+              meta["native_engine"]=proof
               for name in NAMES:
                   mark("PACK_"+name.upper());b=pack(Path(E["GITHUB_WORKSPACE"])/name/"Build/film")
                   x,m=split_items("transfer",name,b);items.update(x);meta["players"][name]=m
@@ -225,12 +260,14 @@ jobs:
                   h=head(g);pull(g,h)
                   meta=json.loads(g("cat-file","blob",h+":transfer/manifest.json"))
                   need(meta["identity"]==ident() and meta["version"]==VERSION and meta["builder"]==PIN)
-                  script=g("cat-file","blob",h+":transfer/film.ps1");need(digest(script)==meta["script"])
+                  script=g("cat-file","blob",h+":transfer/film.ps1");need(digest(script)==meta["script"]==FILM_HASH)
                   (ROOT/"film.ps1").write_bytes(script)
                   for name in NAMES:
                       mark("VERIFY_"+name.upper());unpack(read_parts(g,h,"transfer",name,meta["players"][name]),ROOT/name)
                   need(profile(ROOT/"old")!=profile(ROOT/"new"))
+                  need({name:native_proof(ROOT/name) for name in NAMES}==meta["native_engine"])
               (ROOT/"receipt.json").write_bytes(j({"transfer":h,"manifest":meta}))
+              (ROOT/"native-engine.json").write_bytes(j(meta["native_engine"]))
           def childenv():
               return {k:v for k,v in E.items() if k.upper() in ("SYSTEMROOT WINDIR TEMP TMP USERPROFILE APPDATA LOCALAPPDATA PROGRAMDATA PROGRAMFILES PROGRAMFILES(X86) HOMEDRIVE HOMEPATH USERNAME COMPUTERNAME SYSTEMDRIVE PROCESSOR_ARCHITECTURE PATH COMSPEC PATHEXT PSModulePath".upper().split())}
           def ffmpeg_tools():
@@ -292,7 +329,7 @@ jobs:
               files={}; meta={"identity":ident(),"transfer":receipt["transfer"],"results":{}}
               out=ROOT/"film"
               # Only generated diagnostic evidence. Do not copy settings, saves, raw source, or build action logs.
-              selections={"comparison.log":ROOT/"comparison.log","play.json":ROOT/"play.json","old.log":out/"old.log","new.log":out/"new.log","old.csv":out/"old/play.csv","new.csv":out/"new/play.csv","film-1.mp4":out/"film-1.mp4","film-2.mp4":out/"film-2.mp4","order.txt":out/"key-not-for-the-reviewer.txt","settings-diff.txt":out/"settings-diff.txt","old-profile.json":ROOT/"old/film-profile.json","new-profile.json":ROOT/"new/film-profile.json"}
+              selections={"native-engine.json":ROOT/"native-engine.json","comparison.log":ROOT/"comparison.log","play.json":ROOT/"play.json","old.log":out/"old.log","new.log":out/"new.log","old.csv":out/"old/play.csv","new.csv":out/"new/play.csv","film-1.mp4":out/"film-1.mp4","film-2.mp4":out/"film-2.mp4","order.txt":out/"key-not-for-the-reviewer.txt","settings-diff.txt":out/"settings-diff.txt","old-profile.json":ROOT/"old/film-profile.json","new-profile.json":ROOT/"new/film-profile.json"}
               for name,p in selections.items():
                   if not p.is_file() or p.is_symlink():continue
                   b=p.read_bytes();
