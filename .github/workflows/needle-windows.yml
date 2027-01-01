@@ -169,15 +169,25 @@ jobs:
               mark("OVERLAY_CHECK")
               source=ROOT/"source"; checkdir=source/"Checks/NatureTrial"
               env={k:E[k] for k in ("PATH","HOME","USER","LANG","LC_ALL","TMPDIR") if k in E}
+              mark("OVERLAY_HASHES")
               manifest=(checkdir/"SHA256SUMS").read_text().splitlines()
               need(len(manifest)==13)
               for row in manifest:
                   h,n=row.split("  ",1);need(re.fullmatch("[0-9a-f]{64}",h) and re.fullmatch("[a-zA-Z0-9_.-]+",n))
                   need(digest((checkdir/n).read_bytes())==h)
               with (ROOT/"prepare.log").open("wb") as log:
+                  mark("OVERLAY_DEPENDENCY")
+                  check=subprocess.run([sys.executable,"-c","import PIL"],env=env,stdout=log,stderr=log,timeout=30)
+                  if check.returncode:
+                      target=ROOT/"pillow"
+                      run([sys.executable,"-m","pip","install","--disable-pip-version-check","--no-input","--only-binary=:all:","--no-deps","--target",target,"Pillow==12.0.0"],checkdir,env,timeout=180,stdout=log)
+                      env["PYTHONPATH"]=str(target)
+                  mark("OVERLAY_TEST")
                   run([sys.executable,"-B","test.py","../.."],checkdir,env,stdout=log)
                   dest=Path(E["GITHUB_WORKSPACE"])/"new"
+                  mark("OVERLAY_GENERATE")
                   run([sys.executable,"-B","trial.py","../..",dest],checkdir,env,stdout=log)
+              mark("OVERLAY_OUTPUT_HASHES")
               need((dest/"TRIAL.sha256").read_bytes()==(checkdir/"EXPECTED.sha256").read_bytes())
               for row in (dest/"TRIAL.sha256").read_text().splitlines():
                   h,n=row.split("  ",1);need(re.fullmatch("Assets/[a-zA-Z0-9_./-]+",n) and ".." not in n)
@@ -220,6 +230,14 @@ jobs:
               b=b"".join(chunks);need(len(b)==meta["bytes"] and digest(b)==meta["sha256"]);return b
           def send():
               items={};meta={"identity":ident(),"version":VERSION,"builder":PIN,"players":{}}
+              if E.get("BUILD_RESULT")!="success":
+                  mark("PRIVATE_PREPARE_FAILURE")
+                  log=ROOT/"prepare.log"
+                  if log.is_file() and 0<log.stat().st_size<=PART:
+                      items["results/prepare.log"]=log.read_bytes()
+                  items["results/manifest.json"]=j({"identity":ident(),"success":False,"phase":"build"})
+                  with git_context() as g:push(g,items)
+                  need(False)
               for name in NAMES:
                   mark("PACK_"+name.upper());b=pack(Path(E["GITHUB_WORKSPACE"])/name/"Build/windows")
                   x,m=split_items("transfer",name,b);items.update(x);meta["players"][name]=m
@@ -332,8 +350,10 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: *driver
       - id: send
+        if: always() && steps.stage.conclusion == 'success'
         shell: python
         env:
+          BUILD_RESULT: ${{ steps.build.conclusion }}
           TASK: send
           GH_TOKEN: ${{ secrets.MENEWS_PAT }}
         run: *driver
