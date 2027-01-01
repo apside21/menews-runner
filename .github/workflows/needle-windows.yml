@@ -49,10 +49,17 @@ jobs:
               q=probe(p)
               need((q["width"],q["height"],q["r_frame_rate"],int(q["nb_read_frames"]))==(1024,720,"30/1",780) and abs(float(q["duration"])-26)<0.01)
           def main():
+              print("TRANSFER_IDENTITY",flush=True)
               need(E["GITHUB_REPOSITORY"]=="apside21/menews-runner" and E["GITHUB_REF"]=="refs/heads/codex/llt-private-film" and E["GITHUB_EVENT_NAME"]=="workflow_dispatch" and E.get("RUNNER_DEBUG")!="1")
               need(re.fullmatch("[0-9]{1,20}",E["GITHUB_RUN_ID"]) and re.fullmatch("[0-9]{1,20}",E["GITHUB_RUN_ATTEMPT"]))
               branch="refs/heads/codex/llt-review-53198182163-"+E["GITHUB_RUN_ID"]+"-"+E["GITHUB_RUN_ATTEMPT"]
+              print("TRANSFER_TOOLS",flush=True)
+              clean=dict(E); clean.pop("GH_TOKEN",None)
+              if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
+                  run(["sudo","apt-get","-qq","update"],env=clean,timeout=240)
+                  run(["sudo","apt-get","-qq","install","-y","ffmpeg"],env=clean,timeout=300)
               need(shutil.which("ffmpeg") and shutil.which("ffprobe"))
+              print("TRANSFER_PRIVATE_ACCESS",flush=True)
               private()
               with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
                   root=Path(t); d=root/"repo"; d.mkdir(); ask=root/"ask.sh"
@@ -61,6 +68,7 @@ jobs:
                   env=dict(E,GIT_ASKPASS=ask.as_posix(),GIT_TERMINAL_PROMPT="0",GIT_CONFIG_NOSYSTEM="1",GIT_CONFIG_GLOBAL=os.devnull)
                   def g(*args,data=None):
                       return run(["git","-c","credential.helper=","-c","http.followRedirects=false","-c","user.name=Private validation","-c","user.email=validation@invalid.local",*args],d,env,data,timeout=600)
+                  print("TRANSFER_SOURCE",flush=True)
                   g("init","-q")
                   need(g("ls-remote","--refs",URL,SRC).decode().strip()==SHA+"\t"+SRC)
                   g("fetch","-q","--no-tags","--depth=1",URL,SRC)
@@ -74,6 +82,7 @@ jobs:
                   def add(n,b):
                       need(re.fullmatch(r"review/[a-zA-Z0-9_.-]+",n) and 0<len(b)<=PART)
                       files[n]=b; record["outputs"][n]={"bytes":len(b),"sha256":digest(b)}
+                  print("TRANSFER_DERIVE",flush=True)
                   for i in (1,2):
                       name=f"film-{i}.mp4"
                       info=m["results"][name]
@@ -108,10 +117,12 @@ jobs:
                       record["films"][name]["derived_clip"]={"bytes":len(data),"sha256":digest(data),"probe":q,"parts":[]}
                       for k,start in enumerate(range(0,len(data),PART)):
                           part=f"review/{clip.name}-{k:02d}";add(part,data[start:start+PART]);record["films"][name]["derived_clip"]["parts"].append(part)
+                  print("TRANSFER_DERIVED",flush=True)
                   record["sampling"]={"fps":4,"sheet_grid":"4x4 row-major","sheet_size":[384,270],"sample_count":104,"detail_times":[1.25,2.5,4.4,5.5,7.5,14.5,16.5,19,25.5]}
                   files["review/manifest.json"]=js(record)
                   need(len(files)<=70 and len(files["review/manifest.json"])<PART)
                   need(not g("ls-remote","--refs",URL,branch).strip())
+                  print("TRANSFER_STORE_PRIVATE",flush=True)
                   g("read-tree","--empty")
                   for n,b in files.items():
                       o=g("hash-object","-w","--stdin",data=b).decode().strip()
