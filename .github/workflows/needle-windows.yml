@@ -75,8 +75,8 @@ jobs:
               need(E["GITHUB_REF"] == "refs/heads/codex/llt-private-film")
               need(E["GITHUB_EVENT_NAME"] == "workflow_dispatch" and E.get("RUNNER_DEBUG") != "1")
               need(all(re.fullmatch(r"[0-9a-f]{40}", E[k]) for k in ("GITHUB_SHA","OLD_SHA","NEW_SHA")))
-              need(E["OLD_REF"]=="claude/rake-film-baseline-34" and E["OLD_SHA"]=="30e1f14dd8aa5d1be3f88b42be69aef78ebd0205")
-              need(E["NEW_REF"]=="claude/peaceful-gauss-8zc456" and E["NEW_SHA"]=="e133be86725d37d35f376ed31468c7ef580d401d")
+              need(E["OLD_REF"]=="claude/peaceful-gauss-8zc456" and E["OLD_SHA"]=="e133be86725d37d35f376ed31468c7ef580d401d")
+              need(E["NEW_REF"]=="codex/llt-leaf-contact" and E["NEW_SHA"]=="ee66a7a67f328763a9b6db0f9676e673cfcd3d15")
               need(all(re.fullmatch(r"(?:claude|codex)/[A-Za-z0-9_.-]{1,100}", E[k]) and ".." not in E[k] for k in ("OLD_REF","NEW_REF")))
               need(all(re.fullmatch(r"[1-9][0-9]{0,19}", E[k]) for k in ("GITHUB_RUN_ID","GITHUB_RUN_ATTEMPT")))
               return {k:E[k] for k in ("GITHUB_SHA","GITHUB_RUN_ID","GITHUB_RUN_ATTEMPT","OLD_REF","OLD_SHA","NEW_REF","NEW_SHA")}
