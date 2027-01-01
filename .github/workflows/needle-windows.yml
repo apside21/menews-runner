@@ -2,142 +2,387 @@ name: needle-windows
 'on':
   workflow_dispatch:
     inputs:
+      old_ref:
+        required: true
+        type: string
+        description: Baseline source branch
+      old_sha:
+        required: true
+        type: string
+        description: Baseline exact commit
+      new_ref:
+        required: true
+        type: string
+        description: Candidate source branch
+      new_sha:
+        required: true
+        type: string
+        description: Candidate exact commit
       scenario:
         required: true
         type: choice
-        options: [review-transfer]
-        description: Reslice existing private film receipt (no Unity build)
+        options: [paired-film]
+        description: Validation scenario
 permissions: {}
 concurrency:
   group: llt-private-paired-validation
   cancel-in-progress: false
+env:
+  OLD_REF: ${{ inputs.old_ref }}
+  OLD_SHA: ${{ inputs.old_sha }}
+  NEW_REF: ${{ inputs.new_ref }}
+  NEW_SHA: ${{ inputs.new_sha }}
 jobs:
-  review-transfer:
-    if: github.repository == 'apside21/menews-runner' && github.ref == 'refs/heads/codex/llt-private-film' && inputs.scenario == 'review-transfer'
+  build:
+    if: github.repository == 'apside21/menews-runner' && github.ref == 'refs/heads/codex/llt-private-film' && inputs.scenario == 'paired-film'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 115
     steps:
-      - name: Private review transfer
+      - id: stage
         shell: python
         env:
+          TASK: stage
           GH_TOKEN: ${{ secrets.MENEWS_PAT }}
-        run: |
-          """Copy only verified derived review media to a new private ref. No public results, artifacts or game logs."""
-          import contextlib, hashlib, json, os, re, shutil, subprocess, tempfile
+        run: &driver |
+          """Manual paired Unity validation. Public log contains phase names only; no source, logs, builds, or game results."""
+          import base64, contextlib, hashlib, io, json, os, re, shutil, stat, subprocess, sys, tempfile, time, zipfile
           from pathlib import Path
-          E=os.environ
-          REPO="skyredregon/meplayable"
-          URL="https://github.com/"+REPO+".git"
-          SRC="refs/heads/codex/llt-film-result-53198182163-1"
-          SHA="1673dbbfbf690b37d4725c6893243e318026126b"
-          MANIFEST="85b54310b0923dae8727b6e71838c55a76a524e8"
-          PART=180000
+          E = os.environ
+          ROOT = Path(E["RUNNER_TEMP"]) / "paired-unity"
+          REPO = "skyredregon/meplayable"
+          URL = "https://github.com/" + REPO + ".git"
+          PIN = "4423ee75828dff56037d1d1cfdac6b68e3a6ba00"
+          VERSION = "6000.0.80f1"
+          PART = 32 * 1024**2
+          LIMIT = 512 * 1024**2
+          NAMES = ("old", "new")
+          PHASE = "START"
+
+          def mark(s):
+              global PHASE
+              PHASE = s
+              print(s, flush=True)
           def need(ok):
               if not ok: raise RuntimeError("gate closed")
-          def run(args,cwd=None,env=None,data=None,timeout=300):
-              return subprocess.run(list(map(str,args)),cwd=cwd,env=env,input=data,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=timeout,check=True).stdout
           def digest(b): return hashlib.sha256(b).hexdigest()
-          def js(o): return json.dumps(o,sort_keys=True,separators=(",",":")).encode()
+          def j(o): return json.dumps(o, sort_keys=True, separators=(",",":")).encode()
+          def run(args, cwd=None, env=None, data=None, timeout=600, stdout=subprocess.PIPE):
+              return subprocess.run(list(map(str,args)), cwd=cwd, env=env, input=data, stdout=stdout,
+                                    stderr=subprocess.STDOUT if stdout != subprocess.PIPE else subprocess.DEVNULL,
+                                    timeout=timeout, check=True).stdout
+          def ident():
+              need(E["GITHUB_REPOSITORY"] == "apside21/menews-runner")
+              need(E["GITHUB_REF"] == "refs/heads/codex/llt-private-film")
+              need(E["GITHUB_EVENT_NAME"] == "workflow_dispatch" and E.get("RUNNER_DEBUG") != "1")
+              need(all(re.fullmatch(r"[0-9a-f]{40}", E[k]) for k in ("GITHUB_SHA","OLD_SHA","NEW_SHA")))
+              need(E["OLD_REF"]=="codex/llt-leaf-v6-control" and E["OLD_SHA"]=="ee66a7a67f328763a9b6db0f9676e673cfcd3d15")
+              need(E["NEW_REF"]=="codex/llt-leaf-save-safety" and E["NEW_SHA"]=="a1073fecf9ac6b38053c7fc0ae1fd1c743b01236")
+              need(all(re.fullmatch(r"(?:claude|codex)/[A-Za-z0-9_.-]{1,100}", E[k]) and ".." not in E[k] for k in ("OLD_REF","NEW_REF")))
+              need(all(re.fullmatch(r"[1-9][0-9]{0,19}", E[k]) for k in ("GITHUB_RUN_ID","GITHUB_RUN_ATTEMPT")))
+              return {k:E[k] for k in ("GITHUB_SHA","GITHUB_RUN_ID","GITHUB_RUN_ATTEMPT","OLD_REF","OLD_SHA","NEW_REF","NEW_SHA")}
+          def branch(): return "refs/heads/codex/llt-film-result-" + E["GITHUB_RUN_ID"] + "-" + E["GITHUB_RUN_ATTEMPT"]
           def private():
               need(bool(E.get("GH_TOKEN")))
               m=json.loads(run(["gh","api","--hostname","github.com","repos/"+REPO]))
               need(m.get("private") is True and m.get("full_name")==REPO and m.get("permissions",{}).get("push") is True)
-          def probe(p):
-              m=json.loads(run(["ffprobe","-v","error","-select_streams","v:0","-count_frames","-show_entries","stream=width,height,r_frame_rate,nb_read_frames,duration","-of","json",p]))
-              return m["streams"][0]
-          def check_source(p):
-              q=probe(p)
-              need((q["width"],q["height"],q["r_frame_rate"],int(q["nb_read_frames"]))==(1024,720,"30/1",780) and abs(float(q["duration"])-26)<0.01)
-          def main():
-              print("TRANSFER_IDENTITY",flush=True)
-              need(E["GITHUB_REPOSITORY"]=="apside21/menews-runner" and E["GITHUB_REF"]=="refs/heads/codex/llt-private-film" and E["GITHUB_EVENT_NAME"]=="workflow_dispatch" and E.get("RUNNER_DEBUG")!="1")
-              need(re.fullmatch("[0-9]{1,20}",E["GITHUB_RUN_ID"]) and re.fullmatch("[0-9]{1,20}",E["GITHUB_RUN_ATTEMPT"]))
-              branch="refs/heads/codex/llt-review-53198182163-"+E["GITHUB_RUN_ID"]+"-"+E["GITHUB_RUN_ATTEMPT"]
-              print("TRANSFER_TOOLS",flush=True)
-              clean=dict(E); clean.pop("GH_TOKEN",None)
-              if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
-                  run(["sudo","apt-get","-qq","update"],env=clean,timeout=240)
-                  run(["sudo","apt-get","-qq","install","-y","ffmpeg"],env=clean,timeout=300)
-              need(shutil.which("ffmpeg") and shutil.which("ffprobe"))
-              print("TRANSFER_PRIVATE_ACCESS",flush=True)
+          @contextlib.contextmanager
+          def git_context():
               private()
               with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
-                  root=Path(t); d=root/"repo"; d.mkdir(); ask=root/"ask.sh"
+                  ask=Path(t)/"ask.sh"
                   ask.write_text('#!/bin/sh\ncase "$1" in *Username*) echo x-access-token;; *Password*) printf "%s\\n" "$GH_TOKEN";; *) exit 1;; esac\n')
                   ask.chmod(0o700)
                   env=dict(E,GIT_ASKPASS=ask.as_posix(),GIT_TERMINAL_PROMPT="0",GIT_CONFIG_NOSYSTEM="1",GIT_CONFIG_GLOBAL=os.devnull)
-                  def g(*args,data=None):
-                      return run(["git","-c","credential.helper=","-c","http.followRedirects=false","-c","user.name=Private validation","-c","user.email=validation@invalid.local",*args],d,env,data,timeout=600)
-                  print("TRANSFER_SOURCE",flush=True)
+                  d=Path(t)/"git"; d.mkdir()
+                  def g(*args,data=None,cwd=d):
+                      return run(["git","-c","credential.helper=","-c","http.followRedirects=false","-c","user.name=Private validation","-c","user.email=validation@invalid.local",*args],cwd,env,data,timeout=900)
                   g("init","-q")
-                  need(g("ls-remote","--refs",URL,SRC).decode().strip()==SHA+"\t"+SRC)
-                  g("fetch","-q","--no-tags","--depth=1",URL,SRC)
-                  need(g("rev-parse","FETCH_HEAD").decode().strip()==SHA)
-                  need(g("rev-parse",SHA+":results/manifest.json").decode().strip()==MANIFEST)
-                  m=json.loads(g("cat-file","blob",SHA+":results/manifest.json"))
-                  need(m["identity"]["GITHUB_RUN_ID"]=="53198182163")
-                  # The encoder subprocess needs no private credentials.
-                  clean=dict(E); clean.pop("GH_TOKEN",None)
-                  files={}; record={"source_commit":SHA,"source_manifest":MANIFEST,"source_run":"53198182163","films":{},"outputs":{}}
-                  def add(n,b):
-                      need(re.fullmatch(r"review/[a-zA-Z0-9_.-]+",n) and 0<len(b)<=PART)
-                      files[n]=b; record["outputs"][n]={"bytes":len(b),"sha256":digest(b)}
-                  print("TRANSFER_DERIVE",flush=True)
+                  yield g
+          def head(g):
+              h=g("ls-remote","--refs",URL,branch()).decode().strip()
+              if not h: return ""
+              sha, ref=h.split(); need(ref==branch() and re.fullmatch("[0-9a-f]{40}",sha)); return sha
+          def pull(g,h):
+              need(re.fullmatch("[0-9a-f]{40}",h) and head(g)==h)
+              g("fetch","-q","--no-tags",URL,branch())
+              need(g("rev-parse","FETCH_HEAD").decode().strip()==h)
+          def push(g,files,parent=""):
+              need(head(g)==parent)
+              if parent: pull(g,parent);g("read-tree",parent)
+              for n,b in files.items():
+                  need(re.fullmatch(r"(?:transfer|results)/[a-zA-Z0-9_.-]+",n) and len(b)<=PART)
+                  o=g("hash-object","-w","--stdin",data=b).decode().strip()
+                  g("update-index","--add","--cacheinfo","100644",o,n)
+              tree=g("write-tree").decode().strip()
+              h=g("commit-tree",tree,*(["-p",parent] if parent else []),"-m","[CF-Pages-Skip] [skip ci] private paired validation").decode().strip()
+              private(); need(head(g)==parent)
+              g("push","-q","--no-follow-tags",URL,h+":"+branch())
+              private();pull(g,h)
+              for n,b in files.items(): need(g("cat-file","blob",h+":"+n)==b)
+              return h
+          def valid_path(n):
+              need(len(n)<235 and all(re.fullmatch("[a-zA-Z0-9_. -]+",s) and s not in (".","..") and not s.endswith((" ",".")) and not re.fullmatch("CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9]",s.split(".")[0].upper()) for s in n.split("/")))
+          def profile(directory):
+              f=directory/"film-profile.json";need(f.is_file() and not f.is_symlink() and f.stat().st_size<1024)
+              m=json.loads(f.read_bytes())
+              need(m["company"]=="MePlayable" and re.fullmatch(r"Little Lost Things Film [0-9]{14}-[0-9a-f]{8}",m["product"]))
+              return m["product"]
+          def pack(directory):
+              profile(directory)
+              need((directory/"LittleLostThings.exe").is_file() and (directory/"UnityPlayer.dll").is_file() and (directory/"LittleLostThings_Data/Managed/Assembly-CSharp.dll").is_file())
+              out=io.BytesIO(); count=0
+              with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED) as z:
+                  for p in sorted(directory.rglob("*")):
+                      need(not p.is_symlink())
+                      if p.is_file() and not any(t.endswith(("_DoNotShip","_BackUpThisFolder_ButDontShipItWithYourGame")) for t in p.relative_to(directory).parts):
+                          n=p.relative_to(directory).as_posix();valid_path(n);z.write(p,n);count+=1
+              b=out.getvalue();need(0<len(b)<=LIMIT and count<=12000)
+              return b
+          def unpack(b,directory):
+              need(0<len(b)<=LIMIT);directory.mkdir(parents=True,exist_ok=False)
+              with zipfile.ZipFile(io.BytesIO(b)) as z:
+                  names=set(); dirs=set(); items=z.infolist()
+                  need(0<len(items)<=12000 and sum(x.file_size for x in items)<=1024**3)
+                  for x in items:
+                      n=x.filename;valid_path(n)
+                      need(x.orig_filename==n and not x.flag_bits & 1 and stat.S_IFMT(x.external_attr>>16) in (0,stat.S_IFREG))
+                      key=n.lower();above={p.as_posix() for p in Path(key).parents}
+                      need(key not in names|dirs and not above&names);names.add(key);dirs.update(above)
+                      p=directory/n;p.parent.mkdir(parents=True,exist_ok=True)
+                      with z.open(x) as f,p.open("xb") as o: shutil.copyfileobj(f,o)
+              for n in ("LittleLostThings.exe","UnityPlayer.dll","LittleLostThings_Data/Managed/Assembly-CSharp.dll"):
+                  need((directory/n).is_file() and (directory/n).stat().st_size>0)
+          # Validate native engine setting names before trusting the candidate's exact-case allowlist.
+          # Do not print source, DLL hashes, registry names or other private proof to the public log.
+          ENGINE_KEYS=(("unity_connect.installation_id",932087899),("unity_connect.mega_session_id",1802243016),("unity_connect.session_id",4145606137))
+          FILM_HASH="0cb32c0a1b703b00a4e4f798c180c6343f14af33cdaea82b2594b1f3645e6488"
+          def engine_hash(name):
+              h=5381
+              for c in name.encode("ascii"): h=((h*33)&0xffffffff)^c
+              return h
+          def source_native_absent(proj):
+              for part in ("Assets","Packages","ProjectSettings"):
+                  for f in (proj/part).rglob("*"):
+                      if f.is_file():
+                          b=f.read_bytes().replace(b"\0",b"").lower()
+                          need(all(name.encode("ascii") not in b for name,_ in ENGINE_KEYS))
+          def native_proof(directory):
+              b=(directory/"UnityPlayer.dll").read_bytes()
+              need(b[:2]==b"MZ")
+              found={}
+              for name,h in ENGINE_KEYS:
+                  need(engine_hash(name)==h)
+                  offsets=[]
+                  for token in (name.encode("ascii")+b"\0",name.encode("utf-16le")+b"\0\0"):
+                      k=b.find(token)
+                      if k>=0: offsets.append(k)
+                  need(offsets)
+                  found[name]={"hash":h,"offsets":offsets}
+              return {"sha256":digest(b),"bytes":len(b),"names":found}
+          def stage():
+              need(not ROOT.exists());ROOT.mkdir()
+              workspace=Path(E["GITHUB_WORKSPACE"])
+              need(not (workspace/".git").exists())
+              run(["git","init","-q"],workspace)
+              run(["git","-c","user.name=Validation","-c","user.email=validation@invalid.local","commit","--allow-empty","-qm","validation"],workspace)
+              for name,ref,sha in (("old",E["OLD_REF"],E["OLD_SHA"]),("new",E["NEW_REF"],E["NEW_SHA"])):
+                  mark("SOURCE_"+name.upper())
+                  with git_context() as g:
+                      need(g("ls-remote","--refs",URL,"refs/heads/"+ref).decode().strip().split()==[sha,"refs/heads/"+ref])
+                      p=ROOT/("source-"+name)
+                      g("clone","-q","--depth=1","--filter=blob:none","--sparse","--branch",ref,URL,str(p))
+                      need(g("rev-parse","HEAD",cwd=p).decode().strip()==sha)
+                      g("sparse-checkout","set","unity/needle",cwd=p)
+                      need(not g("status","--porcelain",cwd=p).strip())
+                      proj=p/"unity/needle"
+                      need((proj/"ProjectSettings/ProjectVersion.txt").is_file() and ("m_EditorVersion: "+VERSION) in (proj/"ProjectSettings/ProjectVersion.txt").read_text())
+                      need((proj/"Assets/Editor/Build.cs").is_file())
+                      need(not any(q.is_symlink() for q in proj.rglob("*")))
+                      source_native_absent(proj)
+                      shutil.copytree(proj,workspace/name)
+                      if name=="new":
+                          script=proj/"Checks/film/film.ps1";need(script.is_file())
+                          need(digest(script.read_bytes())==FILM_HASH)
+                          (ROOT/"film.ps1").write_bytes(script.read_bytes())
+                      shutil.rmtree(p)
+              need((workspace/"old/Assets/Game/PlayFilm.cs").read_bytes()==(workspace/"new/Assets/Game/PlayFilm.cs").read_bytes())
+              need((workspace/"old/Assets/Editor/Build.cs").read_bytes()==(workspace/"new/Assets/Editor/Build.cs").read_bytes())
+              need(b"public static void WindowsFilm()" in (workspace/"old/Assets/Editor/Build.cs").read_bytes())
+          def build():
+              need(not E.get("GH_TOKEN"))
+              mark("BUILDER_FETCH")
+              action=ROOT/"builder";action.mkdir()
+              run(["git","init","-q"],action)
+              run(["git","fetch","-q","--depth=1","https://github.com/game-ci/unity-builder.git",PIN],action)
+              need(run(["git","rev-parse","FETCH_HEAD"],action).decode().strip()==PIN)
+              run(["git","checkout","-q","--detach","FETCH_HEAD"],action)
+              need((action/"dist/index.js").is_file())
+              # Exact action metadata's defaults are passed the same way the Actions runner passes inputs.
+              defaults={'INPUT_TARGETPLATFORM': '', 'INPUT_UNITYVERSION': 'auto', 'INPUT_CUSTOMIMAGE': '', 'INPUT_PROJECTPATH': '', 'INPUT_BUILDPROFILE': '', 'INPUT_BUILDNAME': '', 'INPUT_BUILDSPATH': '', 'INPUT_BUILDMETHOD': '', 'INPUT_MANUALEXIT': '', 'INPUT_ENABLEGPU': '', 'INPUT_CUSTOMPARAMETERS': '', 'INPUT_VERSIONING': 'Semantic', 'INPUT_VERSION': '', 'INPUT_ANDROIDVERSIONCODE': '', 'INPUT_ANDROIDEXPORTTYPE': 'androidPackage', 'INPUT_ANDROIDKEYSTORENAME': '', 'INPUT_ANDROIDKEYSTOREBASE64': '', 'INPUT_ANDROIDKEYSTOREPASS': '', 'INPUT_ANDROIDKEYALIASNAME': '', 'INPUT_ANDROIDKEYALIASPASS': '', 'INPUT_ANDROIDTARGETSDKVERSION': '', 'INPUT_ANDROIDSYMBOLTYPE': 'none', 'INPUT_SSHAGENT': '', 'INPUT_SSHPUBLICKEYSDIRECTORYPATH': '', 'INPUT_GITPRIVATETOKEN': '', 'INPUT_GITHUBOWNER': '', 'INPUT_RUNASHOSTUSER': 'false', 'INPUT_CHOWNFILESTO': '', 'INPUT_DOCKERCPULIMIT': '', 'INPUT_DOCKERSHMSIZE': '', 'INPUT_DOCKERMEMORYLIMIT': '', 'INPUT_DOCKERISOLATIONMODE': 'default', 'INPUT_CONTAINERREGISTRYREPOSITORY': 'unityci/editor', 'INPUT_CONTAINERREGISTRYIMAGEVERSION': '3', 'INPUT_ALLOWDIRTYBUILD': '', 'INPUT_POSTBUILDSTEPS': '', 'INPUT_PREBUILDSTEPS': '', 'INPUT_CONTAINERHOOKFILES': '', 'INPUT_CUSTOMHOOKFILES': '', 'INPUT_CUSTOMCOMMANDHOOKS': '', 'INPUT_CUSTOMJOB': '', 'INPUT_AWSSTACKNAME': 'game-ci', 'INPUT_PROVIDERSTRATEGY': 'local', 'INPUT_CONTAINERCPU': '', 'INPUT_CONTAINERMEMORY': '', 'INPUT_READINPUTFROMOVERRIDELIST': '', 'INPUT_READINPUTOVERRIDECOMMAND': '', 'INPUT_KUBECONFIG': '', 'INPUT_KUBEVOLUME': '', 'INPUT_KUBESTORAGECLASS': '', 'INPUT_KUBEVOLUMESIZE': '5Gi', 'INPUT_CACHEKEY': '', 'INPUT_WATCHTOEND': 'true', 'INPUT_CACHEUNITYINSTALLATIONONMAC': 'false', 'INPUT_UNITYHUBVERSIONONMAC': '', 'INPUT_UNITYLICENSINGSERVER': '', 'INPUT_DOCKERWORKSPACEPATH': '/github/workspace', 'INPUT_SKIPACTIVATION': 'false'}
+              # Do not forward token, runtime artifact/cache credentials, or GitHub commands file paths.
+              keep=("PATH","HOME","USER","LOGNAME","LANG","LC_ALL","SHELL","TMPDIR","RUNNER_TEMP","RUNNER_OS","RUNNER_ARCH","GITHUB_WORKSPACE","GITHUB_REPOSITORY","GITHUB_REF","GITHUB_SHA","GITHUB_EVENT_NAME","GITHUB_EVENT_PATH","GITHUB_WORKFLOW","GITHUB_JOB","GITHUB_ACTION","GITHUB_RUN_ID","GITHUB_RUN_ATTEMPT","GITHUB_ACTOR","GITHUB_SERVER_URL","GITHUB_API_URL","UNITY_LICENSE","UNITY_EMAIL","UNITY_PASSWORD","JAVA_HOME","ANDROID_HOME","ANDROID_SDK_ROOT")
+              for name in NAMES:
+                  mark("BUILD_"+name.upper())
+                  env={k:E[k] for k in keep if k in E};env.update(defaults)
+                  env.update(INPUT_TARGETPLATFORM="StandaloneWindows64",INPUT_UNITYVERSION=VERSION,INPUT_PROJECTPATH=name,INPUT_BUILDMETHOD="Build.WindowsFilm",INPUT_VERSIONING="None",INPUT_ALLOWDIRTYBUILD="true",GITHUB_ACTION_PATH=str(action))
+                  for k in ("GITHUB_OUTPUT","GITHUB_ENV","GITHUB_PATH","GITHUB_STATE","GITHUB_STEP_SUMMARY"):
+                      target=ROOT/(name+"-"+k);target.touch();env[k]=str(target)
+                  with (ROOT/(name+".build.log")).open("wb") as log:
+                      run(["node",action/"dist/index.js"],Path(E["GITHUB_WORKSPACE"]),env,timeout=3200,stdout=log)
+                  need((Path(E["GITHUB_WORKSPACE"])/name/"Build/film/LittleLostThings.exe").is_file())
+          def split_items(prefix, label, b):
+              parts=[b[i:i+PART] for i in range(0,len(b),PART)]
+              need(0<len(parts)<=17)
+              return {f"{prefix}/{label}-{i:02}":p for i,p in enumerate(parts)}, {"bytes":len(b),"sha256":digest(b),"parts":[digest(p) for p in parts]}
+          def read_parts(g,h,prefix,label,meta):
+              need(0<len(meta["parts"])<=17 and 0<meta["bytes"]<=LIMIT)
+              chunks=[]
+              for i,sha in enumerate(meta["parts"]):
+                  p=g("cat-file","blob",h+f":{prefix}/{label}-{i:02}");need(0<len(p)<=PART and digest(p)==sha);chunks.append(p)
+              b=b"".join(chunks);need(len(b)==meta["bytes"] and digest(b)==meta["sha256"]);return b
+          def send():
+              items={};meta={"identity":ident(),"version":VERSION,"builder":PIN,"players":{}}
+              mark("NATIVE_CHECK")
+              proof={name:native_proof(Path(E["GITHUB_WORKSPACE"])/name/"Build/film") for name in NAMES}
+              need(proof["old"]==proof["new"])
+              meta["native_engine"]=proof
+              for name in NAMES:
+                  mark("PACK_"+name.upper());b=pack(Path(E["GITHUB_WORKSPACE"])/name/"Build/film")
+                  x,m=split_items("transfer",name,b);items.update(x);meta["players"][name]=m
+              script=(ROOT/"film.ps1").read_bytes();need(0<len(script)<100000)
+              items["transfer/film.ps1"]=script;meta["script"]=digest(script)
+              items["transfer/manifest.json"]=j(meta)
+              mark("PRIVATE_TRANSFER")
+              with git_context() as g: push(g,items)
+          def take():
+              need(not ROOT.exists());ROOT.mkdir()
+              with git_context() as g:
+                  h=head(g);pull(g,h)
+                  meta=json.loads(g("cat-file","blob",h+":transfer/manifest.json"))
+                  need(meta["identity"]==ident() and meta["version"]==VERSION and meta["builder"]==PIN)
+                  script=g("cat-file","blob",h+":transfer/film.ps1");need(digest(script)==meta["script"]==FILM_HASH)
+                  (ROOT/"film.ps1").write_bytes(script)
+                  for name in NAMES:
+                      mark("VERIFY_"+name.upper());unpack(read_parts(g,h,"transfer",name,meta["players"][name]),ROOT/name)
+                  need(profile(ROOT/"old")!=profile(ROOT/"new"))
+                  need({name:native_proof(ROOT/name) for name in NAMES}==meta["native_engine"])
+              (ROOT/"receipt.json").write_bytes(j({"transfer":h,"manifest":meta}))
+              (ROOT/"native-engine.json").write_bytes(j(meta["native_engine"]))
+          def childenv():
+              return {k:v for k,v in E.items() if k.upper() in ("SYSTEMROOT WINDIR TEMP TMP USERPROFILE APPDATA LOCALAPPDATA PROGRAMDATA PROGRAMFILES PROGRAMFILES(X86) HOMEDRIVE HOMEPATH USERNAME COMPUTERNAME SYSTEMDRIVE PROCESSOR_ARCHITECTURE PATH COMSPEC PATHEXT PSModulePath".upper().split())}
+          def ffmpeg_tools():
+              if shutil.which("ffmpeg") and shutil.which("ffprobe"): return
+              # Official FFmpeg download page lists this Windows provider. Exact release and publisher SHA256, portable on disposable runner only.
+              import urllib.request
+              url="https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-9.1-essentials_build.zip"
+              sha="b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd"
+              with urllib.request.urlopen(url,timeout=90) as f: data=f.read(150*1024**2+1)
+              need(0<len(data)<=150*1024**2 and digest(data)==sha)
+              target=ROOT/"ffmpeg";target.mkdir()
+              with zipfile.ZipFile(io.BytesIO(data)) as z:
+                  for exe in ("ffmpeg.exe","ffprobe.exe"):
+                      found=[x for x in z.infolist() if x.filename.endswith("/bin/"+exe)]
+                      need(len(found)==1 and 0<found[0].file_size<200*1024**2)
+                      (target/exe).write_bytes(z.read(found[0]))
+              E["PATH"]=str(target)+os.pathsep+E["PATH"]
+              need(shutil.which("ffmpeg") and shutil.which("ffprobe"))
+          def play():
+              need(not E.get("GH_TOKEN"))
+              ffmpeg_tools();need(shutil.which("pwsh"))
+              need(E.get("GITHUB_ACTIONS")=="true" and E.get("RUNNER_ENVIRONMENT")=="github-hosted")
+              env=childenv();env.update(GITHUB_ACTIONS=E["GITHUB_ACTIONS"],RUNNER_ENVIRONMENT=E["RUNNER_ENVIRONMENT"])
+              need(profile(ROOT/"old")!=profile(ROOT/"new"))
+              # GitHub-hosted disposable machine: never read or touch a real park.
+              saves=Path(E["USERPROFILE"])/"AppData/LocalLow/MePlayable/Little Lost Things"
+              need(not saves.exists())
+              out=ROOT/"film"
+              mark("PLAY_COMPARE")
+              status={"phase":"play","success":False,"error":None}
+              try:
+                  with (ROOT/"comparison.log").open("wb") as log:
+                      run(["pwsh","-NoProfile","-File",ROOT/"film.ps1","-Old",ROOT/"old/LittleLostThings.exe","-New",ROOT/"new/LittleLostThings.exe","-Out",out],ROOT,env,timeout=6900,stdout=log)
+                  for name in NAMES:
+                      png=sorted((out/name).glob("f-*.png"))
+                      need([p.name for p in png]==[f"f-{i:04}.png" for i in range(780)] and all(p.stat().st_size>100 for p in png))
+                      need(len({digest(p.read_bytes()) for p in png})>=390)
+                  dims=[]
+                  for name in NAMES:
+                      plog=(out/(name+".log")).read_text(errors="replace")
+                      matches=re.findall(r"^PLAYFILM END pictures 780 faults 0 screen ([0-9]+)x([0-9]+) unity 6000\.0\.80f1 ",plog,re.M)
+                      need(len(matches)==1);dims.append(tuple(map(int,matches[0])))
+                  need(dims[0]==dims[1] and dims[0][0]>=1024 and dims[0][1]>=720 and all(x%2==0 for x in dims[0]))
                   for i in (1,2):
-                      name=f"film-{i}.mp4"
-                      info=m["results"][name]
-                      parts=[]
-                      for k,expected in enumerate(info["parts"]):
-                          b=g("cat-file","blob",f"{SHA}:results/{name}-{k:02d}")
-                          need(digest(b)==expected); parts.append(b)
-                      b=b"".join(parts); need(digest(b)==info["sha256"] and len(b)==info["bytes"])
-                      p=root/name;p.write_bytes(b); check_source(p)
-                      record["films"][name]={"source_sha256":digest(b),"source_bytes":len(b),"source_probe":probe(p)}
-                      for batch in range(7):
-                          # 4 Hz samples, 16 per sheet, final sheet 8 samples.
-                          start=batch*4
-                          count=min(16,104-batch*16)
-                          dst=root/f"film-{i}-sheet-{batch:02d}.jpg"
-                          for quality in (7,10,14,20,26):
-                              run(["ffmpeg","-nostdin","-v","error","-y","-ss",str(start),"-i",p,"-t",str(count/4),"-vf","fps=4,scale=384:270,tile=4x4:padding=2:margin=2","-frames:v","1","-q:v",str(quality),dst],env=clean)
-                              data=dst.read_bytes()
-                              if len(data)<=PART: break
-                          add("review/"+dst.name,data)
-                      for n,t0 in enumerate((1.25,2.5,4.4,5.5,7.5,14.5,16.5,19,25.5)):
-                          dst=root/f"film-{i}-detail-{n:02d}.jpg"
-                          for quality in (5,8,12,18,24):
-                              run(["ffmpeg","-nostdin","-v","error","-y","-ss",str(t0),"-i",p,"-frames:v","1","-q:v",str(quality),dst],env=clean)
-                              data=dst.read_bytes()
-                              if len(data)<=PART: break
-                          add("review/"+dst.name,data)
-                      clip=root/f"film-{i}-review.mp4"
-                      run(["ffmpeg","-nostdin","-v","error","-y","-i",p,"-an","-vf","scale=512:360","-c:v","libx264","-preset","medium","-b:v","300k","-maxrate","330k","-bufsize","660k","-pix_fmt","yuv420p","-movflags","+faststart",clip],env=clean)
-                      q=probe(clip);need(int(q["nb_read_frames"])==780 and q["r_frame_rate"]=="30/1" and abs(float(q["duration"])-26)<0.01)
-                      data=clip.read_bytes();need(len(data)<2_000_000)
-                      record["films"][name]["derived_clip"]={"bytes":len(data),"sha256":digest(data),"probe":q,"parts":[]}
-                      for k,start in enumerate(range(0,len(data),PART)):
-                          part=f"review/{clip.name}-{k:02d}";add(part,data[start:start+PART]);record["films"][name]["derived_clip"]["parts"].append(part)
-                  print("TRANSFER_DERIVED",flush=True)
-                  record["sampling"]={"fps":4,"sheet_grid":"4x4 row-major","sheet_size":[384,270],"sample_count":104,"detail_times":[1.25,2.5,4.4,5.5,7.5,14.5,16.5,19,25.5]}
-                  files["review/manifest.json"]=js(record)
-                  need(len(files)<=70 and len(files["review/manifest.json"])<PART)
-                  need(not g("ls-remote","--refs",URL,branch).strip())
-                  print("TRANSFER_STORE_PRIVATE",flush=True)
-                  g("read-tree","--empty")
-                  for n,b in files.items():
-                      o=g("hash-object","-w","--stdin",data=b).decode().strip()
-                      g("update-index","--add","--cacheinfo","100644",o,n)
-                  tree=g("write-tree").decode().strip()
-                  h=g("commit-tree",tree,"-m","[CF-Pages-Skip] [skip ci] private derived review transfer").decode().strip()
-                  private()
-                  need(not g("ls-remote","--refs",URL,branch).strip())
-                  g("push","-q","--no-follow-tags",URL,h+":"+branch)
-                  private()
-                  need(g("ls-remote","--refs",URL,branch).decode().strip()==h+"\t"+branch)
-                  for n,b in files.items(): need(g("cat-file","blob",h+":"+n)==b)
-              print("REVIEW_TRANSFER_COMPLETE",flush=True)
-          try:
-              main()
-          except BaseException:
-              print("REVIEW_TRANSFER_FAILED",flush=True)
-              raise SystemExit(1)
+                      p=out/f"film-{i}.mp4"
+                      d=json.loads(run(["ffprobe","-v","error","-count_frames","-show_entries","stream=width,height,avg_frame_rate,nb_read_frames,duration","-of","json",p],env=childenv()))
+                      need(len(d["streams"])==1)
+                      v=d["streams"][0];need((v["width"],v["height"])==dims[0] and v["avg_frame_rate"]=="30/1" and int(v["nb_read_frames"])==780 and abs(float(v["duration"])-26)<0.05)
+                  need(not saves.exists() or not any(saves.rglob("*")))
+                  status["success"]=True
+              except Exception as ex:
+                  status["error"]=type(ex).__name__
+                  if isinstance(ex, subprocess.TimeoutExpired):
+                      subprocess.run(["taskkill","/F","/T","/IM","LittleLostThings.exe"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=30)
+              (ROOT/"play.json").write_bytes(j(status))
+              need(status["success"])
+          def finish():
+              receipt=json.loads((ROOT/"receipt.json").read_bytes());need(receipt["manifest"]["identity"]==ident())
+              files={}; meta={"identity":ident(),"transfer":receipt["transfer"],"results":{}}
+              out=ROOT/"film"
+              # Only generated diagnostic evidence. Do not copy settings, saves, raw source, or build action logs.
+              selections={"native-engine.json":ROOT/"native-engine.json","comparison.log":ROOT/"comparison.log","play.json":ROOT/"play.json","old.log":out/"old.log","new.log":out/"new.log","old.csv":out/"old/play.csv","new.csv":out/"new/play.csv","film-1.mp4":out/"film-1.mp4","film-2.mp4":out/"film-2.mp4","order.txt":out/"key-not-for-the-reviewer.txt","settings-diff.txt":out/"settings-diff.txt","old-profile.json":ROOT/"old/film-profile.json","new-profile.json":ROOT/"new/film-profile.json"}
+              for name,p in selections.items():
+                  if not p.is_file() or p.is_symlink():continue
+                  b=p.read_bytes();
+                  if not b:continue
+                  need(len(b)<=LIMIT)
+                  x,m=split_items("results",name,b);files.update(x);meta["results"][name]=m
+              files["results/manifest.json"]=j(meta)
+              mark("PRIVATE_RESULT")
+              with git_context() as g:push(g,files,receipt["transfer"])
+              need(json.loads((ROOT/"play.json").read_bytes())["success"])
+          def main():
+              try:
+                  ident()
+                  f={"stage":stage,"build":build,"send":send,"take":take,"play":play,"finish":finish}[E["TASK"]]
+                  mark(E["TASK"].upper());f();mark("COMPLETE")
+              except BaseException:
+                  print("FAILED "+PHASE,flush=True);sys.exit(1)
+          if __name__=="__main__":main()
+
+      - id: build
+        shell: python
+        env:
+          TASK: build
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: *driver
+      - id: send
+        shell: python
+        env:
+          TASK: send
+          GH_TOKEN: ${{ secrets.MENEWS_PAT }}
+        run: *driver
+  validate:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 135
+    steps:
+      - id: take
+        shell: python
+        env:
+          TASK: take
+          GH_TOKEN: ${{ secrets.MENEWS_PAT }}
+        run: *driver
+      - id: play
+        shell: python
+        env:
+          TASK: play
+        run: *driver
+      - id: finish
+        if: always() && steps.take.conclusion == 'success'
+        shell: python
+        env:
+          TASK: finish
+          GH_TOKEN: ${{ secrets.MENEWS_PAT }}
+        run: *driver
