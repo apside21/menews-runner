@@ -120,7 +120,13 @@ jobs:
               return h
           def valid_path(n):
               need(len(n)<235 and all(re.fullmatch("[a-zA-Z0-9_. -]+",s) and s not in (".","..") and not s.endswith((" ",".")) and not re.fullmatch("CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9]",s.split(".")[0].upper()) for s in n.split("/")))
+          def profile(directory):
+              f=directory/"film-profile.json";need(f.is_file() and not f.is_symlink() and f.stat().st_size<1024)
+              m=json.loads(f.read_bytes())
+              need(m["company"]=="MePlayable" and re.fullmatch(r"Little Lost Things Film [0-9]{14}-[0-9a-f]{8}",m["product"]))
+              return m["product"]
           def pack(directory):
+              profile(directory)
               need((directory/"LittleLostThings.exe").is_file() and (directory/"UnityPlayer.dll").is_file() and (directory/"LittleLostThings_Data/Managed/Assembly-CSharp.dll").is_file())
               out=io.BytesIO(); count=0
               with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED) as z:
@@ -169,6 +175,8 @@ jobs:
                           (ROOT/"film.ps1").write_bytes(script.read_bytes())
                       shutil.rmtree(p)
               need((workspace/"old/Assets/Game/PlayFilm.cs").read_bytes()==(workspace/"new/Assets/Game/PlayFilm.cs").read_bytes())
+              need((workspace/"old/Assets/Editor/Build.cs").read_bytes()==(workspace/"new/Assets/Editor/Build.cs").read_bytes())
+              need(b"public static void WindowsFilm()" in (workspace/"old/Assets/Editor/Build.cs").read_bytes())
           def build():
               need(not E.get("GH_TOKEN"))
               mark("BUILDER_FETCH")
@@ -185,12 +193,12 @@ jobs:
               for name in NAMES:
                   mark("BUILD_"+name.upper())
                   env={k:E[k] for k in keep if k in E};env.update(defaults)
-                  env.update(INPUT_TARGETPLATFORM="StandaloneWindows64",INPUT_UNITYVERSION=VERSION,INPUT_PROJECTPATH=name,INPUT_BUILDMETHOD="Build.Windows",INPUT_VERSIONING="None",INPUT_ALLOWDIRTYBUILD="true",GITHUB_ACTION_PATH=str(action))
+                  env.update(INPUT_TARGETPLATFORM="StandaloneWindows64",INPUT_UNITYVERSION=VERSION,INPUT_PROJECTPATH=name,INPUT_BUILDMETHOD="Build.WindowsFilm",INPUT_VERSIONING="None",INPUT_ALLOWDIRTYBUILD="true",GITHUB_ACTION_PATH=str(action))
                   for k in ("GITHUB_OUTPUT","GITHUB_ENV","GITHUB_PATH","GITHUB_STATE","GITHUB_STEP_SUMMARY"):
                       target=ROOT/(name+"-"+k);target.touch();env[k]=str(target)
                   with (ROOT/(name+".build.log")).open("wb") as log:
                       run(["node",action/"dist/index.js"],Path(E["GITHUB_WORKSPACE"]),env,timeout=3200,stdout=log)
-                  need((Path(E["GITHUB_WORKSPACE"])/name/"Build/windows/LittleLostThings.exe").is_file())
+                  need((Path(E["GITHUB_WORKSPACE"])/name/"Build/film/LittleLostThings.exe").is_file())
           def split_items(prefix, label, b):
               parts=[b[i:i+PART] for i in range(0,len(b),PART)]
               need(0<len(parts)<=17)
@@ -204,7 +212,7 @@ jobs:
           def send():
               items={};meta={"identity":ident(),"version":VERSION,"builder":PIN,"players":{}}
               for name in NAMES:
-                  mark("PACK_"+name.upper());b=pack(Path(E["GITHUB_WORKSPACE"])/name/"Build/windows")
+                  mark("PACK_"+name.upper());b=pack(Path(E["GITHUB_WORKSPACE"])/name/"Build/film")
                   x,m=split_items("transfer",name,b);items.update(x);meta["players"][name]=m
               script=(ROOT/"film.ps1").read_bytes();need(0<len(script)<100000)
               items["transfer/film.ps1"]=script;meta["script"]=digest(script)
@@ -221,7 +229,8 @@ jobs:
                   (ROOT/"film.ps1").write_bytes(script)
                   for name in NAMES:
                       mark("VERIFY_"+name.upper());unpack(read_parts(g,h,"transfer",name,meta["players"][name]),ROOT/name)
-                  (ROOT/"receipt.json").write_bytes(j({"transfer":h,"manifest":meta}))
+                  need(profile(ROOT/"old")!=profile(ROOT/"new"))
+              (ROOT/"receipt.json").write_bytes(j({"transfer":h,"manifest":meta}))
           def childenv():
               return {k:v for k,v in E.items() if k.upper() in ("SYSTEMROOT WINDIR TEMP TMP USERPROFILE APPDATA LOCALAPPDATA PROGRAMDATA PROGRAMFILES PROGRAMFILES(X86) HOMEDRIVE HOMEPATH USERNAME COMPUTERNAME SYSTEMDRIVE PROCESSOR_ARCHITECTURE PATH COMSPEC PATHEXT PSModulePath".upper().split())}
           def ffmpeg_tools():
@@ -243,6 +252,9 @@ jobs:
           def play():
               need(not E.get("GH_TOKEN"))
               ffmpeg_tools();need(shutil.which("pwsh"))
+              need(E.get("GITHUB_ACTIONS")=="true" and E.get("RUNNER_ENVIRONMENT")=="github-hosted")
+              env=childenv();env.update(GITHUB_ACTIONS=E["GITHUB_ACTIONS"],RUNNER_ENVIRONMENT=E["RUNNER_ENVIRONMENT"])
+              need(profile(ROOT/"old")!=profile(ROOT/"new"))
               # GitHub-hosted disposable machine: never read or touch a real park.
               saves=Path(E["USERPROFILE"])/"AppData/LocalLow/MePlayable/Little Lost Things"
               need(not saves.exists())
@@ -251,15 +263,22 @@ jobs:
               status={"phase":"play","success":False,"error":None}
               try:
                   with (ROOT/"comparison.log").open("wb") as log:
-                      run(["pwsh","-NoProfile","-File",ROOT/"film.ps1","-Old",ROOT/"old/LittleLostThings.exe","-New",ROOT/"new/LittleLostThings.exe","-Out",out],ROOT,childenv(),timeout=6900,stdout=log)
+                      run(["pwsh","-NoProfile","-File",ROOT/"film.ps1","-Old",ROOT/"old/LittleLostThings.exe","-New",ROOT/"new/LittleLostThings.exe","-Out",out],ROOT,env,timeout=6900,stdout=log)
                   for name in NAMES:
                       png=sorted((out/name).glob("f-*.png"))
                       need([p.name for p in png]==[f"f-{i:04}.png" for i in range(780)] and all(p.stat().st_size>100 for p in png))
                       need(len({digest(p.read_bytes()) for p in png})>=390)
+                  dims=[]
+                  for name in NAMES:
+                      plog=(out/(name+".log")).read_text(errors="replace")
+                      matches=re.findall(r"^PLAYFILM END pictures 780 faults 0 screen ([0-9]+)x([0-9]+) unity 6000\.0\.80f1 ",plog,re.M)
+                      need(len(matches)==1);dims.append(tuple(map(int,matches[0])))
+                  need(dims[0]==dims[1] and dims[0][0]>=1024 and dims[0][1]>=720 and all(x%2==0 for x in dims[0]))
                   for i in (1,2):
                       p=out/f"film-{i}.mp4"
                       d=json.loads(run(["ffprobe","-v","error","-count_frames","-show_entries","stream=width,height,avg_frame_rate,nb_read_frames,duration","-of","json",p],env=childenv()))
-                      v=d["streams"][0];need(v["width"]==1280 and v["height"]==720 and v["avg_frame_rate"]=="30/1" and int(v["nb_read_frames"])==780 and abs(float(v["duration"])-26)<0.05)
+                      need(len(d["streams"])==1)
+                      v=d["streams"][0];need((v["width"],v["height"])==dims[0] and v["avg_frame_rate"]=="30/1" and int(v["nb_read_frames"])==780 and abs(float(v["duration"])-26)<0.05)
                   need(not saves.exists() or not any(saves.rglob("*")))
                   status["success"]=True
               except Exception as ex:
@@ -273,10 +292,12 @@ jobs:
               files={}; meta={"identity":ident(),"transfer":receipt["transfer"],"results":{}}
               out=ROOT/"film"
               # Only generated diagnostic evidence. Do not copy settings, saves, raw source, or build action logs.
-              selections={"comparison.log":ROOT/"comparison.log","play.json":ROOT/"play.json","old.log":out/"old.log","new.log":out/"new.log","old.csv":out/"old/play.csv","new.csv":out/"new/play.csv","film-1.mp4":out/"film-1.mp4","film-2.mp4":out/"film-2.mp4","order.txt":out/"key-not-for-the-reviewer.txt"}
+              selections={"comparison.log":ROOT/"comparison.log","play.json":ROOT/"play.json","old.log":out/"old.log","new.log":out/"new.log","old.csv":out/"old/play.csv","new.csv":out/"new/play.csv","film-1.mp4":out/"film-1.mp4","film-2.mp4":out/"film-2.mp4","order.txt":out/"key-not-for-the-reviewer.txt","settings-diff.txt":out/"settings-diff.txt","old-profile.json":ROOT/"old/film-profile.json","new-profile.json":ROOT/"new/film-profile.json"}
               for name,p in selections.items():
                   if not p.is_file() or p.is_symlink():continue
-                  b=p.read_bytes();need(0<len(b)<=LIMIT)
+                  b=p.read_bytes();
+                  if not b:continue
+                  need(len(b)<=LIMIT)
                   x,m=split_items("results",name,b);files.update(x);meta["results"][name]=m
               files["results/manifest.json"]=j(meta)
               mark("PRIVATE_RESULT")
