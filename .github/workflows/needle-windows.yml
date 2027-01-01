@@ -76,7 +76,7 @@ jobs:
               need(E["GITHUB_EVENT_NAME"] == "workflow_dispatch" and E.get("RUNNER_DEBUG") != "1")
               need(all(re.fullmatch(r"[0-9a-f]{40}", E[k]) for k in ("GITHUB_SHA","OLD_SHA","NEW_SHA")))
               need(all(re.fullmatch(r"(?:claude|codex)/[A-Za-z0-9_.-]{1,100}", E[k]) and ".." not in E[k] for k in ("OLD_REF","NEW_REF")))
-              need(E["NEW_SHA"]=="4799af6d0c33997be09e7bf1020d0f5d4908c021")
+              need(E["NEW_SHA"]=="24627a4691df21e82b81ac4e7b954c09c28006ff")
               need(E["NEW_REF"]=="codex/llt-asset-trial" and E["OLD_SHA"]=="ba948c9b3bf1061895583f30251be72ec71f2d75" and E["OLD_REF"]=="codex/llt-asset-trial")
               need(all(re.fullmatch(r"[1-9][0-9]{0,19}", E[k]) for k in ("GITHUB_RUN_ID","GITHUB_RUN_ATTEMPT")))
               return {k:E[k] for k in ("GITHUB_SHA","GITHUB_RUN_ID","GITHUB_RUN_ATTEMPT","OLD_REF","OLD_SHA","NEW_REF","NEW_SHA")}
@@ -172,8 +172,8 @@ jobs:
               env={k:E[k] for k in ("PATH","HOME","USER","LANG","LC_ALL","TMPDIR") if k in E}
               mark("OVERLAY_HASHES")
               manifest=(checkdir/"SHA256SUMS").read_text().splitlines()
-              need(digest((checkdir/"SHA256SUMS").read_bytes())=="2e2b491883a3f6a6076e63045daa2a5027c48dfd412915b0773ca7433c85c79f")
-              need(len(manifest)==20)
+              need(digest((checkdir/"SHA256SUMS").read_bytes())=="1b7b5499ca16649d5d12436e685f20586974636b001795423d2f1903d65a71b7")
+              need(len(manifest)==22)
               for row in manifest:
                   h,n=row.split("  ",1);need(re.fullmatch("[0-9a-f]{64}",h) and re.fullmatch("[a-zA-Z0-9_.-]+",n))
                   need(digest((checkdir/n).read_bytes())==h)
