@@ -76,6 +76,7 @@ jobs:
               need(E["GITHUB_EVENT_NAME"] == "workflow_dispatch" and E.get("RUNNER_DEBUG") != "1")
               need(all(re.fullmatch(r"[0-9a-f]{40}", E[k]) for k in ("GITHUB_SHA","OLD_SHA","NEW_SHA")))
               need(all(re.fullmatch(r"(?:claude|codex)/[A-Za-z0-9_.-]{1,100}", E[k]) and ".." not in E[k] for k in ("OLD_REF","NEW_REF")))
+              need(E["NEW_SHA"]=="d601519cbce5716e6a6d153cee612d20d2e61aa5")
               need(E["NEW_REF"]=="codex/llt-asset-trial" and E["OLD_SHA"]=="ba948c9b3bf1061895583f30251be72ec71f2d75" and E["OLD_REF"]=="codex/llt-asset-trial")
               need(all(re.fullmatch(r"[1-9][0-9]{0,19}", E[k]) for k in ("GITHUB_RUN_ID","GITHUB_RUN_ATTEMPT")))
               return {k:E[k] for k in ("GITHUB_SHA","GITHUB_RUN_ID","GITHUB_RUN_ATTEMPT","OLD_REF","OLD_SHA","NEW_REF","NEW_SHA")}
@@ -171,7 +172,8 @@ jobs:
               env={k:E[k] for k in ("PATH","HOME","USER","LANG","LC_ALL","TMPDIR") if k in E}
               mark("OVERLAY_HASHES")
               manifest=(checkdir/"SHA256SUMS").read_text().splitlines()
-              need(len(manifest)==13)
+              need(digest((checkdir/"SHA256SUMS").read_bytes())=="85a5624b73c44fb1270312479b306ff1b457707f24207f1420a4531ce30649f8")
+              need(len(manifest)==14)
               for row in manifest:
                   h,n=row.split("  ",1);need(re.fullmatch("[0-9a-f]{64}",h) and re.fullmatch("[a-zA-Z0-9_.-]+",n))
                   need(digest((checkdir/n).read_bytes())==h)
@@ -290,7 +292,7 @@ jobs:
               saves=Path(E["USERPROFILE"])/"AppData/LocalLow/MePlayable/Little Lost Things"
               need(not saves.exists()); before=prefs()
               out=ROOT/"take"; tools=ROOT/"nature-tools"; env=childenv()
-              status={"phase":"play","success":False,"error":None}
+              status={"phase":"play","success":False,"error":None,"original_unchanged":False}
               try:
                   mark("NATURE_COMPARE")
                   with (ROOT/"comparison.log").open("wb") as log:
@@ -313,6 +315,12 @@ jobs:
                   status["error"]=type(ex).__name__
                   if isinstance(ex,subprocess.TimeoutExpired):
                       subprocess.run(["taskkill","/F","/T","/IM","LittleLostThings.exe"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=30)
+              try:
+                  status["original_unchanged"]=not saves.exists() and prefs()==before
+              except Exception:
+                  status["original_unchanged"]=False
+              if not status["original_unchanged"]:
+                  status["success"]=False;status["error"]="OriginalProfileChangedOrUnverifiable"
               (ROOT/"play.json").write_bytes(j(status))
               need(status["success"])
           def finish():
@@ -320,7 +328,7 @@ jobs:
               files={};meta={"identity":ident(),"transfer":receipt["transfer"],"results":{}}
               out=ROOT/"take"; blind=out/"blind"; shots=out/"shots"
               selections={"comparison.log":ROOT/"comparison.log","play.json":ROOT/"play.json",
-                          "player.log":out/"player.log","exit.txt":out/"exit.txt","frames.txt":shots/"frames.txt","film.json":shots/"film.json",
+                          "player.log":out/"player.log","exit.txt":out/"exit.txt","frames.txt":shots/"frames.txt","film.json":shots/"film.json","control.json":shots/"control.json","A.txt":shots/"A.txt","C.txt":shots/"C.txt",
                           "film-1.mp4":blind/"1.mp4","film-2.mp4":blind/"2.mp4","still-1.png":blind/"1.png","still-2.png":blind/"2.png","reference.jpg":blind/"reference.jpg"}
               for name,p in selections.items():
                   if not p.is_file() or p.is_symlink():continue
