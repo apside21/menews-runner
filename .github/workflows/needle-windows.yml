@@ -76,7 +76,7 @@ jobs:
               need(E["GITHUB_EVENT_NAME"] == "workflow_dispatch" and E.get("RUNNER_DEBUG") != "1")
               need(all(re.fullmatch(r"[0-9a-f]{40}", E[k]) for k in ("GITHUB_SHA","OLD_SHA","NEW_SHA")))
               need(E["OLD_REF"]=="codex/llt-leaf-v6-control" and E["OLD_SHA"]=="ee66a7a67f328763a9b6db0f9676e673cfcd3d15")
-              need(E["NEW_REF"]=="codex/llt-leaf-method-v8" and E["NEW_SHA"]=="e353178362ec4b97dd69937e57d1c44665e4d023")
+              need(E["NEW_REF"]=="codex/llt-leaf-method-v9" and E["NEW_SHA"]=="54ef7e51010bd2a193f250a65ee401bffaf331ae")
               need(all(re.fullmatch(r"(?:claude|codex)/[A-Za-z0-9_.-]{1,100}", E[k]) and ".." not in E[k] for k in ("OLD_REF","NEW_REF")))
               need(all(re.fullmatch(r"[1-9][0-9]{0,19}", E[k]) for k in ("GITHUB_RUN_ID","GITHUB_RUN_ATTEMPT")))
               return {k:E[k] for k in ("GITHUB_SHA","GITHUB_RUN_ID","GITHUB_RUN_ATTEMPT","OLD_REF","OLD_SHA","NEW_REF","NEW_SHA")}
